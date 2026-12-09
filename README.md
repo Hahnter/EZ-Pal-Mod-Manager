@@ -23,7 +23,7 @@ this source instead; see *Building from source* below.
 ## What it does
 
 **Finds your game.** Every Steam library, Xbox Game Pass, dedicated servers, and
-the usual loose locations. If it guesses wrong, pick from the list or browse. Browsing to `Win64`, `Paks`, or the Steam
+the usual loose locations. If it guesses wrong, pick from the list or browse. Game Pass installs, where the game is in `WinGDK` instead of `Win64`, are handled the same way. Browsing to `Win64`, `WinGDK`, `Paks`, or the Steam
 library root resolves to the right place anyway. Several installs (say, the game and a server) can be switched
 between from **… → Switch install**.
 

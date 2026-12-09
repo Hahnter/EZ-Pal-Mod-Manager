@@ -55,7 +55,8 @@ class SetupWindow(tk.Toplevel):
 
     Shown automatically when no install can be found, and from Settings any
     time. Auto-detection covers Steam and Xbox; Browse covers everything else,
-    and quietly corrects the folder if you pick Win64 or the Steam library.
+    and quietly corrects the folder if you pick Win64, WinGDK or the Steam
+    library.
     """
 
     def __init__(self, app, first_run=False):
@@ -75,7 +76,8 @@ class SetupWindow(tk.Toplevel):
         msg = ("Pick your install so the app knows where mods go."
                if not first_run else
                "Palworld was not found automatically. Pick the folder that "
-               "contains Pal\\Binaries\\Win64.")
+               "contains Pal\\Binaries: usually …\\steamapps\\common\\Palworld "
+               "on Steam, or XboxGames\\Palworld\\Content on Game Pass.")
         # The last install is still on disk but the game itself is gone: that's
         # what uninstalling in Steam leaves behind (mods and UE4SS stay).
         saved = palpaths.load_settings().get("game_path")
@@ -159,8 +161,9 @@ class SetupWindow(tk.Toplevel):
             messagebox.showerror(
                 "EZ Pal Mod Manager",
                 "That is not a Palworld install.\n\nPick the folder that "
-                "contains Pal\\Binaries\\Win64, usually …\\steamapps\\"
-                "common\\Palworld.", parent=self)
+                "contains Pal\\Binaries: usually …\\steamapps\\common\\Palworld "
+                "on Steam, or XboxGames\\Palworld\\Content on Game Pass.",
+                parent=self)
             return
         self.chosen = fixed
         self._scan_mark()
@@ -1331,10 +1334,11 @@ class App:
         ue = self._data["ue4ss"]
         body = "\n\n".join(ue["problems"])
         if ue["state"] == "missing":
+            b = self._paths["win64"].name       # WinGDK on Game Pass
             body += ("\n\nUE4SS is a script loader that most Palworld mods need. "
                      "Get the experimental-palworld build of RE-UE4SS and extract it "
-                     "into Pal\\Binaries\\Win64, so that the ue4ss folder and "
-                     "dwmapi.dll sit next to Palworld-Win64-Shipping.exe. Then "
+                     f"into Pal\\Binaries\\{b}, so that the ue4ss folder and "
+                     f"dwmapi.dll sit next to Palworld-{b}-Shipping.exe. Then "
                      "press Refresh.")
         messagebox.showinfo("UE4SS", body)
 

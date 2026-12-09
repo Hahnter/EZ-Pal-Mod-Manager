@@ -481,7 +481,8 @@ def _put_back(win64, old, flat_old):
 
 
 def install_ue4ss(zip_path, paths):
-    """Put a downloaded UE4SS into Win64, keeping whatever was there.
+    """Put a downloaded UE4SS next to the game's executable (Win64, or WinGDK
+    on Game Pass), keeping whatever was there.
 
     The old ue4ss folder is parked whole, so it can be gone back to, and
     everything in its Mods folder is copied into the new one. If anything

@@ -683,7 +683,8 @@ class GetWindow(Window):
         self.note(message, BAD, pady=(2, 6), icon_name="error")
         self.note("You can still do it by hand: open the release page, "
                   "download the zip, and " +
-                  ("extract it into Pal\\Binaries\\Win64."
+                  (f"extract it into Pal\\Binaries\\"
+                   f"{self.app._paths['win64'].name}."
                    if self.kind == "ue4ss" else
                    "install it here like any other mod."), DIM, pady=(4, 2))
         self.page_btn.pack(side="right", padx=(0, 8))
