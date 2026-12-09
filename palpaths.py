@@ -29,9 +29,13 @@ from pathlib import Path
 STEAM_APPID = "1623730"
 SERVER_APPID = "2394010"
 
-# Relative to the game root. Present in both the Steam and Xbox layouts, which
-# is what makes one validator enough for both.
-GAME_EXE = Path("Pal/Binaries/Win64/Palworld-Win64-Shipping.exe")
+# Where the game's executable, and so UE4SS, lives, relative to the game root.
+# Steam uses Win64. Current Game Pass / Microsoft Store builds are GDK builds:
+# Pal/Binaries/WinGDK/Palworld-WinGDK-Shipping.exe, with no Win64 folder.
+BINARY_DIRS = ("Win64", "WinGDK")
+GAME_EXES = tuple(Path("Pal/Binaries") / d / f"Palworld-{d}-Shipping.exe"
+                  for d in BINARY_DIRS)
+GAME_EXE = GAME_EXES[0]
 
 # The dedicated server has the same Pal/ layout -- and the same UE4SS, pak and
 # LogicMods folders -- but a different executable. Its name has changed across
@@ -209,7 +213,7 @@ def kind_of(path):
         return None
     p = Path(path)
     try:
-        if (p / GAME_EXE).is_file():
+        if any((p / e).is_file() for e in GAME_EXES):
             return "client"
         if any((p / e).is_file() for e in SERVER_EXES):
             return "server"
@@ -230,14 +234,29 @@ def validate(path):
         return True, "Palworld found."
     if kind == "server":
         return True, "Palworld dedicated server found."
-    return False, ("No Palworld-Win64-Shipping.exe or PalServer executable "
-                   "under Pal\\Binaries\\Win64.")
+    return False, ("No Palworld-Win64-Shipping.exe (Steam), "
+                   "Palworld-WinGDK-Shipping.exe (Game Pass) or PalServer "
+                   "executable under Pal\\Binaries.")
+
+
+def binaries(path):
+    """The folder holding the game's executable, where UE4SS and its mods go:
+    Pal\\Binaries\\Win64, or Pal\\Binaries\\WinGDK on a Game Pass install.
+    Win64 if neither has the game in it (a server, or nothing yet)."""
+    p = Path(path)
+    for d, exe in zip(BINARY_DIRS, GAME_EXES):
+        try:
+            if (p / exe).is_file():
+                return p / "Pal" / "Binaries" / d
+        except OSError:
+            pass
+    return p / "Pal" / "Binaries" / BINARY_DIRS[0]
 
 
 def normalise(path):
     """Snap a nearby folder onto the real game root, or return None.
 
-    Users drop us in Win64, in Paks, in steamapps, or in the Steam library
+    Users drop us in Win64 or WinGDK, in Paks, in steamapps, or in the Steam library
     root. All of those are one unambiguous hop from the answer.
     """
     if not path:
@@ -253,8 +272,10 @@ def normalise(path):
         if kind_of(cand):
             return cand
 
-    # Or a child: steamapps\common, a library root, XboxGames.
+    # Or a child: steamapps\common, a library root, XboxGames, or the
+    # XboxGames\Palworld folder above Game Pass's Content.
     for child in ("Palworld", "steamapps/common/Palworld", "Palworld/Content",
+                  "Content",
                   "XboxGames/Palworld/Content", "common/Palworld",
                   "PalServer", "steamapps/common/PalServer", "common/PalServer"):
         cand = p / child
@@ -527,6 +548,6 @@ def require_game():
     if g is None:
         raise FileNotFoundError(
             "Palworld was not found automatically. Point the tool at your "
-            "install folder (the one containing Pal\\Binaries\\Win64)."
+            "install folder (the one containing the Pal folder)."
         )
     return g

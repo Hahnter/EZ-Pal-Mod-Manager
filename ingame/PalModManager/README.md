@@ -60,7 +60,8 @@ anything.
 
 ## What counts as a mod
 
-Every folder Palworld can load one from:
+Every folder Palworld can load one from. On Game Pass, read `WinGDK` for
+`Win64`: that's where the game and UE4SS live there.
 
 | UE4SS mods | Pak mods |
 |---|---|
@@ -84,7 +85,7 @@ the app if you would rather check yourself.
 
 ## Requirements
 
-- Palworld 1.0
+- Palworld 1.0, from Steam or Xbox Game Pass (PC)
 - For the in-game panel only:
   [RE-UE4SS, experimental Palworld build](https://github.com/Okaetsu/RE-UE4SS/releases/tag/experimental-palworld)
 
@@ -103,6 +104,10 @@ Pal\Binaries\Win64\ue4ss\Mods\PalModManager\
     Scripts\main.lua
 ```
 
+On Game Pass the game lives in `XboxGames\Palworld\Content`, and the folder
+is `Pal\Binaries\WinGDK` instead of `Pal\Binaries\Win64`. Move the
+`PalModManager` folder across if the archive put it under `Win64`.
+
 Delete that folder to uninstall.
 
 ## Known limitations
@@ -117,7 +122,8 @@ Delete that folder to uninstall.
 
 ## Troubleshooting
 
-`F8` does nothing? Check `Pal\Binaries\Win64\ue4ss\UE4SS.log` for lines starting
+`F8` does nothing? Check `Pal\Binaries\Win64\ue4ss\UE4SS.log` (`WinGDK` on
+Game Pass) for lines starting
 `[PalModManager]`. If the mod isn't mentioned, it isn't loading, confirm
 `enabled.txt` exists in its folder and that you're on the experimental UE4SS.
 

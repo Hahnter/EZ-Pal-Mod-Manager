@@ -65,7 +65,7 @@ def discover():
     scanned; the active UE4SS root is whichever layout owns the log.
     """
     game = game_root()
-    win64 = game / "Pal" / "Binaries" / "Win64"
+    win64 = palpaths.binaries(game)     # Win64, or WinGDK on Game Pass
     paks = game / "Pal" / "Content" / "Paks"
     nested, flat = win64 / "ue4ss", win64
     kind = palpaths.kind_of(game)
@@ -104,7 +104,7 @@ def discover():
     # (label, path) for every UE4SS-style mod folder that exists.
     mod_roots = [(lbl, p) for lbl, p in (
         ("ue4ss/Mods",       nested / "Mods"),
-        ("Win64/Mods",       flat / "Mods"),
+        (f"{win64.name}/Mods", flat / "Mods"),
         ("Workshop UE4SS",   game / "Mods" / "NativeMods" / "UE4SS" / "Mods"),
     ) if p.is_dir()]
 
@@ -215,7 +215,7 @@ def ue4ss_status(paths, log=None):
                 "won't load. Content paks in ~mods work without it.")
         if proxy:
             st["problems"].append(
-                f"{proxy} is still in Win64 without UE4SS.dll -- leftovers "
+                f"{proxy} is still in {win64.name} without UE4SS.dll -- leftovers "
                 f"from a removed or half-finished install.")
         return st
 
@@ -223,7 +223,8 @@ def ue4ss_status(paths, log=None):
     if nested and flat:
         st["state"] = "conflict"
         st["problems"].append(
-            "Two UE4SS installs: UE4SS.dll is in both Win64 and Win64\\ue4ss. "
+            f"Two UE4SS installs: UE4SS.dll is in both {win64.name} and "
+            f"{win64.name}\\ue4ss. "
             "Only one can load. Repair parks the flat copy.")
     if not proxy:
         st["state"] = "broken"
@@ -241,7 +242,7 @@ def ue4ss_status(paths, log=None):
         st["problems"].append(
             "This is the flat (official 3.0.1 or older) UE4SS. Most current "
             "Palworld mods need the experimental-palworld build, which "
-            "installs into Win64\\ue4ss.")
+            f"installs into {win64.name}\\ue4ss.")
 
     if ws.get("runs"):
         # Pocketpair: a UE4SS installed by hand alongside the Workshop's "may
@@ -1546,7 +1547,7 @@ def doctor(fix=False):
     import hashlib
     import shutil
 
-    win64 = game_root() / "Pal" / "Binaries" / "Win64"
+    win64 = palpaths.binaries(game_root())
     # A known-good copy of the experimental build's proxy DLL, used only as a
     # checksum reference. Not shipped with the app -- it is UE4SS's binary, not
     # ours -- so it is looked for beside the source and in the data folder,
@@ -1582,14 +1583,14 @@ def doctor(fix=False):
         ours = ({d.name for d in nested_mods.iterdir() if d.is_dir()}
                 if nested_mods.is_dir() else set())
         strays = [d for d in flat_mods.iterdir() if d.is_dir() and d.name not in ours]
-        issues.append(f"flat Win64\\Mods has {len(list(flat_mods.iterdir()))} entries"
+        issues.append(f"flat {win64.name}\\Mods has {len(list(flat_mods.iterdir()))} entries"
                       + (f"; {len(strays)} not in ue4ss\\Mods" if strays else ""))
         if fix:
             for d in strays:
                 shutil.copytree(d, win64 / "ue4ss" / "Mods" / d.name, dirs_exist_ok=True)
                 actions.append(f"rescued {d.name} -> ue4ss\\Mods")
             flat_mods.rename(win64 / "Mods.flat-bak")
-            actions.append("parked Win64\\Mods as Mods.flat-bak")
+            actions.append(f"parked {win64.name}\\Mods as Mods.flat-bak")
 
     if fix:
         _doctor_cache.clear()

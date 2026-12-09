@@ -40,7 +40,7 @@ def build_info(game):
     """
     game = Path(game)
     manifest = palpaths.steam_manifest(game)
-    exe = next((game / e for e in (palpaths.GAME_EXE, *palpaths.SERVER_EXES)
+    exe = next((game / e for e in (*palpaths.GAME_EXES, *palpaths.SERVER_EXES)
                 if (game / e).is_file()), None)
     try:
         st = exe.stat() if exe else None
@@ -638,7 +638,8 @@ def restore_backup(game, backup_id):
 # ==========================================================================
 # launching and watching the game
 # ==========================================================================
-CLIENT_PROCESSES = ("palworld-win64-shipping.exe",)
+CLIENT_PROCESSES = ("palworld-win64-shipping.exe",
+                    "palworld-wingdk-shipping.exe")    # Game Pass
 SERVER_PROCESSES = ("palserver-win64-shipping-cmd.exe",
                     "palserver-win64-shipping.exe",
                     "palserver-win64-test-cmd.exe", "palserver-win64-test.exe")

@@ -174,11 +174,14 @@ def fake_pak(path, mount, files, version=3):
     return path
 
 
-def make_game(root, server=False, ue4ss="experimental"):
+def make_game(root, server=False, ue4ss="experimental", binaries="Win64"):
+    """A stub install. binaries="WinGDK" lays it out like Game Pass, where
+    the game and UE4SS live in Pal/Binaries/WinGDK and there is no Win64."""
     game = Path(root) / ("PalServer" if server else "Palworld")
-    win64 = game / "Pal/Binaries/Win64"
+    win64 = game / "Pal/Binaries" / binaries
     win64.mkdir(parents=True)
-    exe = "PalServer-Win64-Shipping-Cmd.exe" if server else "Palworld-Win64-Shipping.exe"
+    exe = ("PalServer-Win64-Shipping-Cmd.exe" if server
+           else f"Palworld-{binaries}-Shipping.exe")
     (win64 / exe).write_bytes(b"stub")
     (game / "Pal/Content/Paks/~mods").mkdir(parents=True)
     (game / "Pal/Content/Paks/LogicMods").mkdir(parents=True)

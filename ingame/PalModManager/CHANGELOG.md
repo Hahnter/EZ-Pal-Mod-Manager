@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.1.2
+
+**Xbox Game Pass installs are found**
+
+- Palworld from Game Pass or the Microsoft Store wasn't recognised at all.
+  Every folder you picked was "not a Palworld install", because the app only
+  looked for `Pal\Binaries\Win64`. Game Pass builds keep the game in
+  `Pal\Binaries\WinGDK` instead, and there's no `Win64` folder. Both are
+  recognised now.
+- On Game Pass, UE4SS and its mods go in `WinGDK`, next to the game: Install
+  UE4SS, mod installs, Repair and the status banner all use it. A mod zip
+  laid out for Steam (`Pal\Binaries\Win64\ue4ss\Mods\...`) still lands in
+  the right place.
+- Picking `XboxGames\Palworld` finds the `Content` folder below it, the same
+  way picking `Win64` or a Steam library already worked.
+- The app sees when the Game Pass version of Palworld is running, as it
+  does for Steam: it asks you to close the game before installing UE4SS or
+  restoring saves, and reads the results when you finish playing.
+- On Game Pass, the in-game panel's zip still extracts under
+  `Pal\Binaries\Win64`. Move the `PalModManager` folder to
+  `Pal\Binaries\WinGDK\ue4ss\Mods`.
+
+**Security**
+
+- The exe now bundles Pillow 13.0.0, the image library it uses for icons,
+  mod pictures and thumbnails. Pillow 12 had published security flaws in
+  reading images, which a booby-trapped picture could use to crash the app or
+  worse. All of them are fixed in 13.0.0. 1.1.1 and earlier carry the old
+  version, so updating is recommended.
+
 ## 1.1.1
 
 **License**
