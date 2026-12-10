@@ -1,22 +1,20 @@
 # Changelog
 
-## 1.1.5
+## 1.1.4
 
-**Warnings you can read**
+**Blueprint mods in LogicMods aren't called "Wrong folder"**
 
-- Every note under a mod is now a full sentence on its own line that says
-  what's wrong and what to do about it. Before, several were run together
-  on one line in shorthand, like "X overrides 1 of its files (likely)".
-- A clash between two mods now names the other mod, says which version the
-  game uses, and what that means: "Changes the same game file as X, and the
-  game probably uses X's version, so this mod may not fully work."
-- A mod in the wrong folder says what kind of mod it is and exactly where to
-  move it.
-- Old releases say "Released over 2 years ago, so it may not work with the
-  current version of Palworld" instead of "2y 5m old - may predate the
-  current build".
-- UE4SS errors are explained in plain words: a script error, a missing
-  settings file, or a DLL Windows wouldn't load, each with what to try.
+- Some blueprint mods in `LogicMods` read "its contents say it belongs in
+  ~mods, not LogicMods". They were in the right place. Many mods ship as
+  three files (`.pak`, `.ucas`, `.utoc`), and the app only looked inside the
+  `.pak`, which for these lists none of the mod's real files. It now reads
+  the `.utoc` too, where the mod's ModActor shows it's a blueprint mod.
+- A mod that UE4SS's BPModLoaderMod picked up from `LogicMods` is never
+  flagged: that's proof it's where it belongs.
+- When the app can't see what's inside a pak, it no longer guesses. It says
+  nothing rather than telling you to move a working mod.
+- Installing a three-file blueprint mod sends it to `LogicMods` by the same
+  check.
 
 **Three-file mods no longer clash with each other**
 
@@ -33,21 +31,21 @@
   didn't run at all, that's what you're told, since then no LogicMods mod
   can start.
 
-## 1.1.4
+**Warnings you can read**
 
-**Blueprint mods in LogicMods aren't called "Wrong folder"**
-
-- Some blueprint mods in `LogicMods` read "its contents say it belongs in
-  ~mods, not LogicMods". They were in the right place. Many mods ship as
-  three files (`.pak`, `.ucas`, `.utoc`), and the app only looked inside the
-  `.pak`, which for these lists none of the mod's real files. It now reads
-  the `.utoc` too, where the mod's ModActor shows it's a blueprint mod.
-- A mod that UE4SS's BPModLoaderMod started from `LogicMods` is never
-  flagged: the game loading it is proof it's where it belongs.
-- When the app can't see what's inside a pak, it no longer guesses. It says
-  nothing rather than telling you to move a working mod.
-- Installing a three-file blueprint mod sends it to `LogicMods` by the same
-  check.
+- Every note under a mod is now a full sentence on its own line that says
+  what's wrong and what to do about it. Before, several were run together
+  on one line in shorthand, like "X overrides 1 of its files (likely)".
+- A clash between two mods now names the other mod, says which version the
+  game uses, and what that means: "Changes the same game file as X, and the
+  game probably uses X's version, so this mod may not fully work."
+- A mod in the wrong folder says what kind of mod it is and exactly where to
+  move it.
+- Old releases say "Released over 2 years ago, so it may not work with the
+  current version of Palworld" instead of "2y 5m old - may predate the
+  current build".
+- UE4SS errors are explained in plain words: a script error, a missing
+  settings file, or a DLL Windows wouldn't load, each with what to try.
 
 ## 1.1.3
 
