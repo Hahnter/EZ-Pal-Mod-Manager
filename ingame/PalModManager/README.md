@@ -71,7 +71,10 @@ Every folder Palworld can load one from. On Game Pass, read `WinGDK` for
 | | `Mods` (game root) |
 
 Types are shown as `lua`, `c++` or `pak`. UE4SS's own built-in mods are hidden,
-and the base game archive is never listed as a mod.
+and the base game archive (`Pal-Windows.pak` on Steam, `Pal-WinGDK.pak` on Game
+Pass) is never listed as a mod. If it has been moved out of `Pal\Content\Paks`
+or renamed `.disabled`, the app warns that Palworld won't start and offers to
+put it back.
 
 ## How toggling works
 

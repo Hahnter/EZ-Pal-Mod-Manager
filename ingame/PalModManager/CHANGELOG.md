@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.3
+
+**The Game Pass game file is no longer listed as a mod**
+
+- On Game Pass, 1.1.2 listed `Pal-WinGDK.pak` as a pak mod in the wrong
+  folder. It isn't a mod: it's Palworld's own game data, the Game Pass
+  version of `Pal-Windows.pak`, and it has to stay in `Pal\Content\Paks`.
+  It's now hidden like the Steam one.
+- **If you moved it, or switched it off, Palworld won't start.** The app now
+  says so in a red banner and **Put it back** returns it to
+  `Pal\Content\Paks` under its real name. It never overwrites a copy
+  that's already there. If the button can't help, repair Palworld from the
+  Xbox app.
+
 ## 1.1.2
 
 **Xbox Game Pass installs are found**
