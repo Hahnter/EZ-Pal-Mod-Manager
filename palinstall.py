@@ -357,7 +357,9 @@ def inspect(source, game_paths=None):
             continue
 
         info = palmods.read_pak(p)
-        guessed, desc = palmods.classify_pak(info)
+        utoc = p.with_suffix(".utoc")
+        guessed, desc = palmods.classify_pak(
+            info, palmods.read_utoc(utoc) if utoc.is_file() else None)
         declared = _declared_folder(rel.parts)
         folder = declared or guessed or "~mods"
         if declared and guessed and declared != guessed:
@@ -365,7 +367,8 @@ def inspect(source, game_paths=None):
                 f"{p.name}: the archive puts it in {declared}, but its contents "
                 f"look like a {desc}. Using {declared} - the author's choice.")
         elif not declared and not guessed:
-            warnings.append(f"{p.name}: could not read its index; defaulting to ~mods.")
+            warnings.append(f"{p.name}: couldn't tell what kind of pak it is "
+                            f"({desc}); defaulting to ~mods.")
 
         target_dir = dest_logic if folder == "LogicMods" else dest_mods
         files = [(p, target_dir / p.name)]

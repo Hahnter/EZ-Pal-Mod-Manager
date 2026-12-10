@@ -405,7 +405,30 @@ def read_pak(path):
     return info
 
 
-def classify_pak(pak):
+ASSET_RE = re.compile(r"\.(uasset|umap)$", re.I)
+
+
+def read_utoc(path):
+    """What an IoStore .utoc says about the assets it holds, or None.
+
+    UE5 mods often ship as .pak + .ucas + .utoc. Their assets, ModActor
+    included, are then listed in the .utoc's directory index, not the .pak,
+    which may hold nothing but an asset registry. The index keeps names as
+    plain strings, so finding them needs no full parse. An encrypted index
+    shows none, and then nothing is known.
+    """
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return None
+    if re.search(rb"ModActor[\w-]*\.uasset", raw, re.I):
+        return {"modactor": True}
+    if re.search(rb"[\w-]\.(uasset|umap)", raw, re.I):
+        return {"modactor": False}
+    return None
+
+
+def classify_pak(pak, utoc=None):
     """Decide whether a pak is a blueprint mod (LogicMods) or content (~mods).
 
     The only reliable blueprint signature is a ModActor asset -- that is what
@@ -414,8 +437,13 @@ def classify_pak(pak):
     /Game/Mods/<author>/..., and treating that as a blueprint told people to
     move working mods out of the folder where they belong.
 
+    `utoc` is read_utoc() of the pak's IoStore companion, if it has one.
+
     Returns (None, ...) when undetermined, so an unreadable pak is never
-    reported as misplaced.
+    reported as misplaced. A pak whose index lists no assets at all is
+    undetermined too: its assets are somewhere we did not look (an IoStore
+    .ucas), and calling it a content pak told people to move working
+    blueprint mods out of LogicMods.
     """
     mount = (pak.get("mount") or "").replace("\\", "/")
     files = [f.replace("\\", "/") for f in pak.get("files", [])]
@@ -424,11 +452,13 @@ def classify_pak(pak):
         re.search(r"(^|/)ModActor[\w-]*\.uasset$", f, re.I) for f in files)
     mounts_as_mod = bool(re.search(r"/Content/Mods/[^/]+/?$", mount))
 
-    if has_modactor or mounts_as_mod:
+    if has_modactor or mounts_as_mod or (utoc and utoc["modactor"]):
         return "LogicMods", "blueprint mod (ModActor)"
+    if any(ASSET_RE.search(f) for f in files) or utoc:
+        return "~mods", "content pak (asset override)"
     if not mount and not files:
         return None, "could not read index"
-    return "~mods", "content pak (asset override)"
+    return None, "assets not listed in the .pak"
 
 
 # --------------------------------------------------------------------------
@@ -714,8 +744,16 @@ def scan_paks(paths, log, bp_mods=None):
                     and workshop_owns(paths, "logic", p.name.split(".pak")[0]):
                 continue
             info = read_pak(p)
-            expected, desc = classify_pak(info)
             stem = p.name.split(".pak")[0]
+            utoc = folder / f"{stem}.utoc"
+            expected, desc = classify_pak(
+                info, read_utoc(utoc) if utoc.is_file() else None)
+            loaded = stem in bp_mods or any(stem.lower() in b.lower() for b in bp_mods)
+            # BPModLoaderMod only starts what it finds in LogicMods, so one it
+            # started there is a blueprint mod in the right place, whatever
+            # its index seemed to say.
+            if loaded and label == "LogicMods":
+                expected, desc = "LogicMods", "blueprint mod (started by BPModLoaderMod)"
             out.append({
                 "name": stem, "file": p.name, "folder": label, "disabled": disabled,
                 "expected_folder": expected, "type": desc,
@@ -725,8 +763,7 @@ def scan_paks(paths, log, bp_mods=None):
                 "files": info.get("files", []),
                 "misplaced": (not disabled) and expected is not None and expected != label,
                 # Only LogicMods blueprint mods announce themselves in the log.
-                "loaded": stem in bp_mods or any(
-                    stem.lower() in b.lower() for b in bp_mods),
+                "loaded": loaded,
                 "path": str(p),
             })
     return out

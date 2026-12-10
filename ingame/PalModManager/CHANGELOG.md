@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.4
+
+**Blueprint mods in LogicMods aren't called "Wrong folder"**
+
+- Some blueprint mods in `LogicMods` read "its contents say it belongs in
+  ~mods, not LogicMods". They were in the right place. Many mods ship as
+  three files (`.pak`, `.ucas`, `.utoc`), and the app only looked inside the
+  `.pak`, which for these lists none of the mod's real files. It now reads
+  the `.utoc` too, where the mod's ModActor shows it's a blueprint mod.
+- A mod that UE4SS's BPModLoaderMod started from `LogicMods` is never
+  flagged: the game loading it is proof it's where it belongs.
+- When the app can't see what's inside a pak, it no longer guesses. It says
+  nothing rather than telling you to move a working mod.
+- Installing a three-file blueprint mod sends it to `LogicMods` by the same
+  check.
+
 ## 1.1.3
 
 **The Game Pass game file is no longer listed as a mod**
