@@ -217,6 +217,12 @@ def switched_on(game, mod_ids, log=None):
 # conflict is about the asset, not the halves.
 ASSET_PARTS = re.compile(r"\.(uasset|uexp|ubulk|uptnl|umap)$", re.I)
 PATCH_PAK = re.compile(r"_p$", re.I)
+# Bookkeeping every cooked pak carries for itself, not game content: an
+# IoStore mod's .pak often holds nothing but its own AssetRegistry.bin. Two
+# mods both having one replace nothing of each other's.
+PAK_METADATA = re.compile(
+    r"(^|/)(assetregistry\.bin|[^/]*\.ushaderbytecode|[^/]*\.upipelinecache"
+    r"|[^/]*\.shaderbundle)$", re.I)
 
 
 def _assets(pak):
@@ -227,6 +233,8 @@ def _assets(pak):
     out = set()
     for f in pak.get("files", []):
         rel = f.replace("\\", "/").lstrip("/")
+        if PAK_METADATA.search(rel):
+            continue
         full = f"{base}/{rel}" if base else rel
         out.add(ASSET_PARTS.sub("", full.lower()))
     return out

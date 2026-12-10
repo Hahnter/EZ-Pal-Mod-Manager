@@ -109,4 +109,83 @@ check("it goes to LogicMods, all three files",
       all((logic / f"BlueMod_P.{e}").is_file() for e in ("pak", "ucas", "utoc")))
 check("with no warning", plan["warnings"] == [], plan["warnings"])
 
-check.finish()
+# Second report: three IoStore mods each read "X overrides 1 of its files
+# (likely)" and "Didn't start", with no reason given. Every IoStore .pak
+# carries its own AssetRegistry.bin; that is not a game file they share.
+check.section("IoStore mods don't clash over their AssetRegistry.bin")
+import palsafety                           # noqa: E402
+for f in list(logic.iterdir()):
+    f.unlink()
+for stem in ("HatchLongPressTime_P", "MHGameSetting_P", "RegenAmmo_P"):
+    iostore(logic, stem, ["Mods", stem[:-2], "ModActor.uasset"],
+            pak_files=("Pal/AssetRegistry.bin",))
+paths, data = scan(game)
+check("no conflicts between them", data["conflicts"]["pairs"] == [],
+      data["conflicts"]["pairs"])
+fake_pak(tilde / "SkyA_P.pak", "../../../", ["Pal/AssetRegistry.bin",
+                                            "Pal/Content/Sky/T_Sky.uasset"])
+fake_pak(tilde / "SkyB_P.pak", "../../../", ["Pal/AssetRegistry.bin",
+                                            "Pal/Content/Sky/T_Sky.uasset",
+                                            "Pal/Content/Sky/T_Sky.uexp"])
+pairs = scan(game)[1]["conflicts"]["pairs"]
+check("a real shared asset still clashes, counted once",
+      len(pairs) == 1 and pairs[0]["assets"] == 1, pairs)
+for f in ("SkyA_P.pak", "SkyB_P.pak"):
+    (tilde / f).unlink()
+
+check.section("BPModLoaderMod's log is read in full")
+ue4ss_log(win64 / "ue4ss/UE4SS.log", [], extra=[
+    "[BPModLoaderMod] Loading mod [Priority: #1]: HatchLongPressTime_P",
+    "[BPModLoaderMod] Loading mod: MHGameSetting_P",
+    "[BPModLoaderMod] ModClass for 'MHGameSetting_P' is not valid",
+])
+data = scan(game)[1]
+p = row(data, "HatchLongPressTime_P")
+check("'Loading mod' with a priority counts as loaded", p["loaded"], p)
+p = row(data, "MHGameSetting_P")
+check("a mod whose blueprint wasn't found isn't loaded",
+      not p["loaded"] and "older version of Palworld" in (p["bp_failure"] or ""), p)
+check("one it never mentioned isn't loaded", not row(data, "RegenAmmo_P")["loaded"])
+
+check.section("the notes say what's wrong, in plain words")
+from helpers import hidden_tk, silence_dialogs   # noqa: E402
+root, pump, errors = hidden_tk()
+import palmods_gui as G                    # noqa: E402
+silence_dialogs(G)
+app = G.App(root)
+pump(0.6)
+rows = {e["name"]: e for e in app._entries_cache}
+check("loaded one is working", rows["HatchLongPressTime_P"]["state"] == "working",
+      rows["HatchLongPressTime_P"])
+failed = rows["MHGameSetting_P"]
+check("a failed one is an error, with the reason",
+      failed["state"] == "error"
+      and failed["note"].startswith("The game couldn't find the blueprint"), failed)
+silent = rows["RegenAmmo_P"]
+check("one BPModLoaderMod skipped says so",
+      silent["state"] == "didn't start"
+      and "didn't pick this mod up" in silent["note"], silent)
+check("no clash notes from AssetRegistry.bin",
+      not any("same game file" in e["note"] for e in rows.values()))
+
+ue4ss_log(win64 / "ue4ss/UE4SS.log", ["SomeLuaMod"])
+app.reload(full=True)
+pump(0.3)
+note = next(e["note"] for e in app._entries_cache if e["name"] == "RegenAmmo_P")
+check("if BPModLoaderMod didn't run at all, that's the reason",
+      "BPModLoaderMod" in note and "didn't run" in note, note)
+
+fake_pak(tilde / "Clash_P.pak", "../../../", ["Pal/Content/Sky/T_Sky.uasset"])
+fake_pak(tilde / "zClash_P.pak", "../../../", ["Pal/Content/Sky/T_Sky.uasset"])
+app.reload(full=True)
+pump(0.3)
+rows = {e["name"]: e for e in app._entries_cache}
+lines = rows["Clash_P"]["note"].split("\n")
+check("each note is its own sentence on its own line",
+      all(ln[:1].isupper() and ln.endswith(".") for ln in lines) and lines, lines)
+check("a clash names the other mod and what it means",
+      "zClash_P" in rows["Clash_P"]["note"]
+      and "may not fully work" in rows["Clash_P"]["note"], rows["Clash_P"]["note"])
+root.destroy()
+
+check.finish(errors)

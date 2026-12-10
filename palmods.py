@@ -44,9 +44,9 @@ def game_root():
 ANSI = re.compile(r"\x1b?\[\d{1,2}m")
 # UE4SS DLL-mod load failures report a raw Win32 error code.
 WIN32_ERRORS = {
-    0x7E: "ERROR_MOD_NOT_FOUND - a dependency DLL is missing",
-    0x7F: "ERROR_PROC_NOT_FOUND - built against a different UE4SS ABI",
-    0xC1: "ERROR_BAD_EXE_FORMAT - wrong architecture (32/64-bit)",
+    0x7E: "another file it needs is missing",
+    0x7F: "it was made for a different version of UE4SS",
+    0xC1: "it's built for 32-bit Windows, and Palworld is 64-bit",
 }
 
 
@@ -464,11 +464,28 @@ def classify_pak(pak, utoc=None):
 # --------------------------------------------------------------------------
 # UE4SS.log parsing -- last run only
 # --------------------------------------------------------------------------
+BP_FAILURES = (
+    (r"Could not load mod '([^']+)' because it has no asset path",
+     "BPModLoaderMod couldn't load it: it doesn't say which blueprint to start."),
+    (r"ModClass for '([^']+)' is not valid",
+     "The game couldn't find the blueprint inside it. It may be made for an "
+     "older version of Palworld, or it isn't a LogicMods mod."),
+    (r"World is not valid for '([^']+)'",
+     "BPModLoaderMod tried to start it before the game world was ready."),
+    (r"Actor for mod '([^']+)' is not valid",
+     "The game found it but couldn't start it. It may be made for an older "
+     "version of Palworld."),
+)
+
+
 def parse_log(path):
     out = {
         "found": False, "ue4ss_version": None, "engine": None, "when": None,
         "started": {}, "disabled": [], "bp_mods": [], "failures": [],
         "mod_list": None,       # which list UE4SS read: "mods.txt" / "mods.json"
+        # BPModLoaderMod: whether it wrote anything at all last run, and why
+        # a LogicMods mod it tried didn't load ({name: plain reason}).
+        "bp_ran": False, "bp_failed": {},
     }
     if not path.is_file():
         return out
@@ -497,8 +514,19 @@ def parse_log(path):
             out["started"].setdefault(m.group(1), None)
         if m := re.search(r"Mod '([^']+)' disabled in mods\.txt", ln):
             out["disabled"].append(m.group(1))
+        # BPModLoaderMod lists each LogicMods mod it found ("Name == X"),
+        # then announces each load ("Loading mod: X", or with a priority),
+        # and says when one fails.
+        if "[BPModLoaderMod]" in ln:
+            out["bp_ran"] = True
         if m := re.search(r"BPModLoaderMod\]\s+Name == (\S+)", ln):
             out["bp_mods"].append(m.group(1))
+        if m := re.search(r"BPModLoaderMod\]\s+Loading mod(?: \[Priority: #-?\d+\])?: (\S+)", ln):
+            if m.group(1) not in out["bp_mods"]:
+                out["bp_mods"].append(m.group(1))
+        for pat, why in BP_FAILURES:
+            if m := re.search(pat, ln):
+                out["bp_failed"].setdefault(m.group(1), why)
 
         # Version strings the mods print themselves, e.g. "PalMiniMap 2.3.6 loaded"
         if m := re.search(r"\[(\w+)[ /]v?(\d+\.\d+[\w.]*)\]", ln):
@@ -513,22 +541,28 @@ def parse_log(path):
             code = int(m.group(3), 16)
             out["failures"].append({
                 "mod": m.group(2), "kind": "dll",
-                "detail": f"DLL rejected ({m.group(3)}): "
-                          f"{WIN32_ERRORS.get(code, 'unknown Win32 error')}",
+                "detail": f"Windows wouldn't load its DLL: "
+                          f"{WIN32_ERRORS.get(code, 'for a reason Windows did not say')} "
+                          f"(error {m.group(3)}). Check for a newer version of "
+                          f"this mod.",
             })
         if m := re.search(r"lua_pcall returned \S+ => .*?[\\/]([\w.]+\.lua):(\d+): (.+)", ln):
             out["failures"].append({
                 "mod": "?", "kind": "lua",
-                "detail": f"Lua error in {m.group(1)}:{m.group(2)} -- {m.group(3)}",
+                "detail": f"Its script hit an error and stopped ({m.group(1)}, "
+                          f"line {m.group(2)}: {m.group(3)}). Check for a newer "
+                          f"version, or report this to the mod's author.",
             })
         if m := re.search(r"\[(\w+)\].*cannot open config file \(([^)]+)\)", ln):
             out["failures"].append({
                 "mod": m.group(1), "kind": "config",
-                "detail": f"config not found at {m.group(2)}",
+                "detail": f"Its settings file is missing: {m.group(2)}. "
+                          f"Reinstalling the mod should put it back.",
             })
         if m := re.search(r"Was unable to install mod '([^']+)'", ln):
             out["failures"].append({
-                "mod": m.group(1), "kind": "install", "detail": "mod could not be installed",
+                "mod": m.group(1), "kind": "install",
+                "detail": "UE4SS couldn't start it. Reinstalling the mod may help.",
             })
 
     # Attribute anonymous Lua errors to a mod by matching the script path.
@@ -748,11 +782,13 @@ def scan_paks(paths, log, bp_mods=None):
             utoc = folder / f"{stem}.utoc"
             expected, desc = classify_pak(
                 info, read_utoc(utoc) if utoc.is_file() else None)
-            loaded = stem in bp_mods or any(stem.lower() in b.lower() for b in bp_mods)
-            # BPModLoaderMod only starts what it finds in LogicMods, so one it
-            # started there is a blueprint mod in the right place, whatever
-            # its index seemed to say.
-            if loaded and label == "LogicMods":
+            seen = stem in bp_mods or any(stem.lower() in b.lower() for b in bp_mods)
+            failure = (log.get("bp_failed") or {}).get(stem)
+            loaded = seen and not failure
+            # BPModLoaderMod only looks in LogicMods, so one it picked up
+            # there is a blueprint mod in the right place, whatever its index
+            # seemed to say.
+            if seen and label == "LogicMods":
                 expected, desc = "LogicMods", "blueprint mod (started by BPModLoaderMod)"
             out.append({
                 "name": stem, "file": p.name, "folder": label, "disabled": disabled,
@@ -764,6 +800,7 @@ def scan_paks(paths, log, bp_mods=None):
                 "misplaced": (not disabled) and expected is not None and expected != label,
                 # Only LogicMods blueprint mods announce themselves in the log.
                 "loaded": loaded,
+                "bp_failure": failure,
                 "path": str(p),
             })
     return out

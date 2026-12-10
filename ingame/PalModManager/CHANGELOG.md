@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.1.5
+
+**Warnings you can read**
+
+- Every note under a mod is now a full sentence on its own line that says
+  what's wrong and what to do about it. Before, several were run together
+  on one line in shorthand, like "X overrides 1 of its files (likely)".
+- A clash between two mods now names the other mod, says which version the
+  game uses, and what that means: "Changes the same game file as X, and the
+  game probably uses X's version, so this mod may not fully work."
+- A mod in the wrong folder says what kind of mod it is and exactly where to
+  move it.
+- Old releases say "Released over 2 years ago, so it may not work with the
+  current version of Palworld" instead of "2y 5m old - may predate the
+  current build".
+- UE4SS errors are explained in plain words: a script error, a missing
+  settings file, or a DLL Windows wouldn't load, each with what to try.
+
+**Three-file mods no longer clash with each other**
+
+- Mods that ship as `.pak`, `.ucas` and `.utoc` each carry a small index
+  file of their own. The app counted it as a game file they all change, so
+  every such mod "overrode" every other. It's ignored now. Real clashes are
+  still found.
+
+**"Didn't start" says why**
+
+- For LogicMods mods, the app now reads all of BPModLoaderMod's log lines.
+  A mod it loaded shows as working. One the game couldn't start shows as
+  an error with the reason. One it skipped says so, and if BPModLoaderMod
+  didn't run at all, that's what you're told, since then no LogicMods mod
+  can start.
+
 ## 1.1.4
 
 **Blueprint mods in LogicMods aren't called "Wrong folder"**

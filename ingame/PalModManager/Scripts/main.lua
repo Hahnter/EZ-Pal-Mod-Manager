@@ -16,7 +16,7 @@
 ]]
 
 local MOD_NAME = "EZ Pal Mod Manager"
-local VERSION  = "1.1.4"
+local VERSION  = "1.1.5"
 
 local LIST_FILE = "ue4ss/Mods/PalModManager/modlist.txt"
 local PREFIX = "[PalModManager] "

@@ -873,26 +873,31 @@ class App:
                 c = conflicts["pairs"][idx]
                 other = c["mods"][1] if c["mods"][0] == name else c["mods"][0]
                 n = c["assets"]
+                same = "the same game file" if n == 1 else f"{n} of the same game files"
                 if not on:
                     continue
                 if c["live"]:
                     if c["winner"] == name:
-                        notes.append(f"overrides {plural(n, 'file')} also in {other}")
+                        notes.append(f"Changes {same} as {other}. The game uses "
+                                     f"this mod's version, so {other} may not "
+                                     f"fully work.")
                         warn = True
                     else:
-                        notes.append(f"{other} overrides {n} of its files"
-                                     + ("" if c["sure"] else " (likely)"))
+                        uses = "uses" if c["sure"] else "probably uses"
+                        notes.append(f"Changes {same} as {other}, and the game "
+                                     f"{uses} {other}'s version, so this mod may "
+                                     f"not fully work.")
                         problem = True
                 else:
-                    notes.append(f"would clash with {other} over {plural(n, 'file')} "
-                                 f"if that is turned on")
+                    notes.append(f"Changes {same} as {other}. If you switch "
+                                 f"{other} on, only one of them will take effect.")
             for what in (on and paks and data.get("core_overrides", {}).get(name)) or []:
-                notes.append(f"replaces {what}, so a game update can stop it "
-                             f"loading or crash the game")
+                notes.append(f"Replaces {what}. Mods like this often stop "
+                             f"working, or crash the game, after a game update.")
                 warn = True
             if on and paks and name in conflicts["no_patch_suffix"]:
-                notes.append("name doesn't end in _P, so it probably can't "
-                             "replace the game's own files")
+                notes.append("Its file name doesn't end in _P, so it probably "
+                             "can't change the game's own files.")
                 warn = True
             shared = {}
             scripts = kind in ("ue4ss", "workshop")
@@ -901,13 +906,41 @@ class App:
                     for other in k["with"]:
                         shared.setdefault(other, []).append(k["key"])
             for other, ks in shared.items():
-                notes.append(f"{', '.join(ks)} also bound by {other}")
+                which = and_list(ks)
+                notes.append(f"{which} {'is' if len(ks) == 1 else 'are'} also "
+                             f"used by {other}, so one key press triggers both "
+                             f"mods.")
                 warn = True
             if name in patch["regressed"]:
-                notes.append(f"loaded on {patch['regressed'][name]}, not since "
-                             f"the game updated")
+                notes.append(f"Worked on {patch['regressed'][name]}, but hasn't "
+                             f"loaded since the game updated. Check for a newer "
+                             f"version of this mod.")
                 problem = True
             return notes, warn, problem
+
+        def old_release(meta):
+            """A plain note for a release old enough to predate the game."""
+            age = palregistry.age_note(meta)
+            if not age or "predate" not in age:
+                return None
+            years = age.split("y", 1)[0]
+            return (f"Released over {plural(int(years), 'year')} ago, so it may "
+                    f"not work with the current version of Palworld.")
+
+        def bp_reason(p):
+            """Why a LogicMods mod didn't start, from what the log shows."""
+            log = data["log"]
+            if not log.get("found"):
+                return ("There's no UE4SS log yet, so it can't be checked. "
+                        "Play once with UE4SS installed.")
+            if not log.get("bp_ran"):
+                return ("BPModLoaderMod, the part of UE4SS that starts LogicMods "
+                        "mods, didn't run the last time you played, so no "
+                        "LogicMods mod started. Check that BPModLoaderMod is "
+                        "switched on.")
+            return ("BPModLoaderMod ran the last time you played but didn't "
+                    "pick this mod up. Check that it's a LogicMods mod and "
+                    "that its download is complete.")
 
         def after_patch(name, state, colour):
             """A mod last seen loading before the game updated."""
@@ -933,18 +966,22 @@ class App:
                 state, colour, health = "didn't start", WARN, "problem"
             notes = list(m["failures"]) if m["enabled"] else []
             if m.get("list_conflict"):
-                notes.append(f"UE4SS's mods.txt and mods.json disagree about this "
-                             f"mod; it went by {m.get('list_used') or 'mods.txt'}. "
-                             f"Switching it on or off fixes both")
+                notes.append(f"UE4SS keeps two lists of mods (mods.txt and "
+                             f"mods.json), and they disagree about this one. It "
+                             f"went by {m.get('list_used') or 'mods.txt'}. "
+                             f"Switching the mod off and on again fixes both.")
             if not m["enabled"] and m["loaded"]:
-                notes.append("was loaded last session; off from the next launch")
+                notes.append("Switched off. It was on the last time you played, "
+                             "and stays off from your next game.")
             if m.get("also_in"):
-                notes.append("duplicate copy in " + ", ".join(m["also_in"]))
+                notes.append(f"Another copy is in {and_list(m['also_in'])}. Delete "
+                             f"one so the game doesn't load it twice.")
             if m.get("inactive_root"):
-                notes.append("in an inactive UE4SS folder, will not load")
+                notes.append("It's in a UE4SS folder the game doesn't use, so it "
+                             "won't load. Move it into ue4ss\\Mods.")
                 health = "problem"
             meta = reg.get(m["name"], {})
-            if (age := palregistry.age_note(meta)) and "predate" in age:
+            if (age := old_release(meta)):
                 notes.append(age)
             extra_notes, warn, problem = safety_notes(m["name"], m["enabled"], "ue4ss")
             notes += extra_notes
@@ -956,7 +993,7 @@ class App:
                 group="UE4SS mods", name=m["name"], kind=m["kind"].lower(),
                 where=m.get("location", "?"), extra=m["version"] or "",
                 on=m["enabled"], state=state, colour=colour, health=health,
-                note="; ".join(notes), path=m["path"], pak_path=None,
+                note="\n".join(notes), path=m["path"], pak_path=None,
                 configs=m.get("configs", []),
                 source=palregistry.describe_source(m["name"], meta),
                 url=palregistry.url_for(m["name"], meta),
@@ -970,6 +1007,8 @@ class App:
             elif p["folder"] == "LogicMods":
                 if p["loaded"]:
                     state, colour, health = "working", GOOD, "working"
+                elif p.get("bp_failure"):
+                    state, colour, health = "error", BAD, "problem"
                 elif palregistry.mod_id("pak", p["name"]) in waiting:
                     state, colour, health = "starts next launch", DIM, "working"
                 else:
@@ -979,13 +1018,22 @@ class App:
                 # can truthfully say without looking in game.
                 state, colour, health = "on", DIM, "working"
             meta = reg.get(p["name"], {})
-            notes = [n for n in (p.get("error"),
-                                 palregistry.age_note(meta) if
-                                 "predate" in (palregistry.age_note(meta) or "")
-                                 else None) if n]
+            notes = []
             if p["misplaced"]:
-                notes.insert(0, f"its contents say it belongs in {p['expected_folder']}, "
-                                f"not {p['folder']}")
+                kind_of = ("a blueprint mod" if p["expected_folder"] == "LogicMods"
+                           else "a content mod")
+                notes.append(f"This is {kind_of}, so it belongs in "
+                             f"{p['expected_folder']}, not {p['folder']}. Move it "
+                             f"to Pal\\Content\\Paks\\{p['expected_folder']}.")
+            if p.get("error"):
+                notes.append(f"The app couldn't read this file ({p['error']}). "
+                             f"It may be damaged; try downloading it again.")
+            if state == "error":
+                notes.append(p["bp_failure"])
+            elif state == "didn't start":
+                notes.append(bp_reason(p))
+            if (age := old_release(meta)):
+                notes.append(age)
             extra_notes, warn, problem = safety_notes(p["name"], not p["disabled"], "pak")
             notes += extra_notes
             if problem:
@@ -996,7 +1044,7 @@ class App:
                 group="Pak mods", name=p["name"], kind="pak",
                 where=p["folder"], extra=f"v{p['pak_version']}",
                 on=not p["disabled"], state=state, colour=colour,
-                health=health, note="; ".join(notes), path=None,
+                health=health, note="\n".join(notes), path=None,
                 pak_path=p["path"], configs=[],
                 source=palregistry.describe_source(p["name"], meta),
                 url=palregistry.url_for(p["name"], meta),
@@ -1020,8 +1068,8 @@ class App:
                 kind="palschema", where="PalSchema",
                 extra=", ".join(sm["sections"]), on=sm["enabled"], state=state,
                 colour=colour, health=health,
-                note=("PalSchema itself isn't installed" if not sm["framework"]
-                      else ""),
+                note=("Needs PalSchema, which isn't installed. Use Install "
+                      "PalSchema to add it." if not sm["framework"] else ""),
                 path=sm["path"], pak_path=None, configs=[],
                 source=palregistry.describe_source(sm["name"], meta),
                 url=palregistry.url_for(sm["name"], meta),
@@ -1033,7 +1081,8 @@ class App:
             notes, warn = [], False
             if w["error"]:
                 state, colour, health = "can't read", BAD, "problem"
-                notes.append(f"Workshop item {w['item']}: {w['error']}")
+                notes.append(f"The app couldn't read Workshop item {w['item']}: "
+                             f"{w['error']}")
             elif not w["listed"]:
                 state, colour, health = "off", FAINT, "off"
             elif not w["enabled"]:
@@ -1064,21 +1113,22 @@ class App:
                     notes.append(w["needs"])
                 missing = w["deps_missing"]
                 if missing:
-                    notes.append(f"needs {and_list(missing)}, which "
-                                 f"{'isn' if len(missing) == 1 else 'aren'}'t "
-                                 f"subscribed")
+                    notes.append(f"Needs {and_list(missing)}, which you "
+                                 f"aren't subscribed to. Subscribe on the "
+                                 f"Workshop page.")
                 if w["deps_off"]:
-                    notes.append(f"needs {and_list(w['deps_off'])} switched on")
+                    notes.append(f"Needs {and_list(w['deps_off'])} switched on.")
             if w["duplicate"] and w["listed"]:
                 others = w["duplicate"]
                 notes.append(f"{and_list(others)} {'has' if len(others) == 1 else 'have'} "
-                             f"the same package name, and the game loads only "
-                             f"one of them")
+                             f"the same internal name as this mod, and the game "
+                             f"loads only one of them. Keep one switched on.")
                 warn = True
             if not w["enabled"] and w["loaded"] and not w["error"]:
-                notes.append("was loaded last session; off from the next launch")
+                notes.append("Switched off. It was on the last time you played, "
+                             "and stays off from your next game.")
             if not w["switchable"] and not w["error"]:
-                notes.append(f"switched in {palworkshop.menu(server)}")
+                notes.append(f"Switch it on or off in {palworkshop.menu(server)}.")
             # Its paks clash like any other's; its scripts bind keys.
             for pak in w["paks"]:
                 more, wn, pr = safety_notes(pak, live, "pak")
@@ -1092,7 +1142,7 @@ class App:
                 warn=warn, id=mid, group="Workshop mods", name=w["name"],
                 label=w["title"], kind="workshop", where="Steam Workshop",
                 extra=w["version"], on=w["listed"], state=state, colour=colour,
-                health=health, note="; ".join(notes), path=w["path"],
+                health=health, note="\n".join(notes), path=w["path"],
                 pak_path=None, configs=[], source="Steam Workshop", url=w["url"],
                 mine=False, workshop=w,
                 # The game's menu is the only safe way to switch these.
@@ -1284,7 +1334,9 @@ class App:
         if pairs or clashes:
             bits = []
             if pairs:
-                bits.append(f"{plural(len(pairs), 'pair')} of mods replace the same game files")
+                bits.append(f"{plural(len(pairs), 'pair')} of mods "
+                            f"{'replaces' if len(pairs) == 1 else 'replace'} "
+                            f"the same game files")
             if clashes:
                 bits.append(f"{plural(len(clashes), 'hotkey')} used by more than one mod "
                             f"({', '.join(c['key'] for c in clashes[:3])})")
