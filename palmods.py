@@ -639,6 +639,62 @@ def scan_ue4ss(paths, log, workshop_log=None):
     return mods
 
 
+# The game's own archive, never a mod: Pal-Windows on Steam, Pal-WinGDK on
+# Game Pass. It is an IoStore set (.pak, .ucas, .utoc, maybe .sig) and has to
+# stay in Pal\Content\Paks under its own name, or Palworld can't start.
+BASE_ARCHIVES = ("pal-windows", "pal-wingdk")
+BASE_SUFFIXES = (".pak", ".ucas", ".utoc", ".sig")
+
+
+def is_base_archive(filename):
+    """True for any file of the game's own archive, .disabled or not."""
+    low = filename.lower()
+    if low.endswith(".disabled"):
+        low = low[:-len(".disabled")]
+    stem, dot, ext = low.rpartition(".")
+    return bool(dot) and stem in BASE_ARCHIVES and "." + ext in BASE_SUFFIXES
+
+
+def stray_base_archive(paths):
+    """Files of the game's own archive that are not where the game reads them:
+    moved into a mod folder, or renamed .disabled. Either stops Palworld from
+    starting. Older versions listed Pal-WinGDK.pak as a misplaced mod, which
+    led players to move it."""
+    home = Path(paths["paks"])
+    out = []
+    for _label, folder in paths["pak_roots"]:
+        try:
+            files = sorted(folder.iterdir())
+        except OSError:
+            continue
+        for p in files:
+            if not p.is_file() or not is_base_archive(p.name):
+                continue
+            if p.parent == home and not p.name.lower().endswith(".disabled"):
+                continue
+            out.append(p)
+    return out
+
+
+def restore_base_archive(paths):
+    """Move the game's own archive back to Pal\\Content\\Paks under its real
+    name. Never overwrites: a file already there wins, and the stray copy is
+    left for the player to look at. Returns lines to show."""
+    home = Path(paths["paks"])
+    done = []
+    for p in stray_base_archive(paths):
+        name = p.name[:-len(".disabled")] if p.name.lower().endswith(".disabled") \
+            else p.name
+        dest = home / name
+        if dest.exists():
+            done.append(f"Kept {p} where it is: {name} is already in "
+                        f"Pal\\Content\\Paks.")
+            continue
+        p.rename(dest)
+        done.append(f"Put {name} back in Pal\\Content\\Paks.")
+    return done
+
+
 def scan_paks(paths, log, bp_mods=None):
     """Every pak in the folders paks are read from. `bp_mods` names the
     blueprint mods BPModLoaderMod started, from every UE4SS log that ran."""
@@ -648,8 +704,9 @@ def scan_paks(paths, log, bp_mods=None):
         for p in sorted(folder.iterdir()):
             if p.suffix.lower() not in (".pak", ".disabled"):
                 continue
-            # The base game archive is not a mod.
-            if p.name.lower().startswith("pal-windows"):
+            # The base game archive is not a mod, wherever it is. If it's out
+            # of place, stray_base_archive() reports it instead.
+            if is_base_archive(p.name):
                 continue
             disabled = p.suffix.lower() == ".disabled"
             # The game's copy of a Workshop blueprint mod: it has its own row.
@@ -1142,6 +1199,7 @@ def build(paths):
         "workshop": workshop_summary(paths),
         "registry": load_registry(),
     }
+    data["base_archive"] = [str(p) for p in stray_base_archive(paths)]
     data["conflicts"] = palsafety.pak_conflicts(paks + workshop_paks)
     data["core_overrides"] = palsafety.core_overrides(paks + workshop_paks)
     for p in paks:
@@ -1421,8 +1479,11 @@ def report(data):
                 if note:
                     L.append(f"        ! {note}")
 
-    warn = [f"{p['name']}: in {p['folder']}, belongs in {p['expected_folder']} ({p['type']})"
-            for p in data["pak_mods"] if p["misplaced"]]
+    warn = [f"{Path(b).name}: the game's own archive, out of place at {b}. "
+            f"Palworld won't start until it is back in Pal\\Content\\Paks."
+            for b in data.get("base_archive", [])]
+    warn += [f"{p['name']}: in {p['folder']}, belongs in {p['expected_folder']} ({p['type']})"
+             for p in data["pak_mods"] if p["misplaced"]]
     warn += [f"{m['name']}: {f}" for m in user for f in m["failures"]]
     # An old pak format only matters if the mod is not demonstrably working.
     warn += [f"{p['name']}: pak v{p['pak_version']} predates the game's v11 "

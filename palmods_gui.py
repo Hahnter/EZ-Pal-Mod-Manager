@@ -1189,6 +1189,17 @@ class App:
         data = self._data
         ue = data["ue4ss"]
 
+        # The game's own archive moved into a mod folder or renamed .disabled:
+        # Palworld can't start like that, so it outranks everything else.
+        stray = data.get("base_archive") or []
+        if stray:
+            name = Path(stray[0]).name
+            self._banner(
+                f"Palworld's own game file {name} isn't where the game reads it, "
+                f"so Palworld won't start. It belongs in Pal\\Content\\Paks. "
+                f"This is not a mod; put it back and leave it there.",
+                "bad", [("Put it back", self.restore_base_archive)])
+
         # Repair's findings are technical (they name DLLs and folders); the
         # banner says what they mean, and Repair shows the specifics.
         if self._issues:
@@ -2104,6 +2115,24 @@ class App:
 
     def get_palschema(self):
         palwindows.GetWindow(self, "palschema")
+
+    def restore_base_archive(self):
+        if palsafety.game_running(self._paths["game"]):
+            messagebox.showinfo("EZ Pal Mod Manager",
+                                "Close Palworld first. Its files are in use "
+                                "while it runs.")
+            return
+        try:
+            lines = palmods.restore_base_archive(self._paths)
+        except OSError as exc:
+            messagebox.showerror("EZ Pal Mod Manager",
+                                 f"Couldn't move the file back: {exc}\n\n"
+                                 "Move it into Pal\\Content\\Paks by hand, or "
+                                 "repair Palworld from the Xbox app.")
+            return
+        self.reload(full=True)
+        messagebox.showinfo("EZ Pal Mod Manager",
+                            "\n".join(lines) or "Nothing to put back.")
 
     def repair(self):
         issues, _ = palmods.doctor(False)
