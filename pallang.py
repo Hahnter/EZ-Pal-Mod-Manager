@@ -27,8 +27,8 @@ crashing.
 Language files are read from three places, later ones winning:
   1. lang/ inside the program (translations shipped with a release)
   2. lang/ next to EZPalModManager.exe (portable use)
-  3. %LOCALAPPDATA%\\PalModManager\\lang (opened by Language > Add or edit
-     a translation, in the app's menu)
+  3. %LOCALAPPDATA%\\PalModManager\\lang (where Load language file copies
+     them, and Help translate opens)
 
 The choice is read once, the first time any text is needed, and changing it
 takes effect on the next start. That keeps every module-level label right
@@ -54,9 +54,8 @@ TEMPLATE_HELP = (
     "leave in English stay English. Entries with \"one\" and \"other\" are "
     "for numbers: \"one\" is used for 1, \"other\" for everything else. "
     "Languages with more forms can add \"few\" and \"many\"; languages "
-    "without plurals only need \"other\". Put the file in the lang folder "
-    "(in the app's menu: Language > Add or edit a translation) and pick "
-    "your language from that menu.")
+    "without plurals only need \"other\". When it's done, click the globe "
+    "button at the top of the app and use Load language file.")
 
 # Notes shown to translators next to strings that need them.
 NOTES = {
@@ -245,6 +244,35 @@ def write_template(folder):
     if not dest.is_file() or dest.read_bytes() != data:
         dest.write_bytes(data)
     return dest
+
+
+def import_file(path):
+    """Copy a language file someone downloaded into the lang folder.
+
+    Returns its language code (the file name without .json). Raises
+    ValueError with a sentence to show when the file can't be used.
+    """
+    path = Path(path)
+    code = path.stem
+    if path.suffix.lower() != ".json":
+        raise ValueError(tr("A language file ends in .json."))
+    if path.name == TEMPLATE_NAME:
+        raise ValueError(tr("That's the blank template. Copy it, rename the "
+                            "copy to your language code (like zh.json) and "
+                            "translate it first."))
+    try:
+        data = json.loads(path.read_text("utf-8-sig"))
+    except (OSError, ValueError) as e:
+        raise ValueError(tr("That file couldn't be read: {error}", error=e)) from e
+    if not isinstance(data, dict) or not isinstance(data.get("strings"), dict):
+        raise ValueError(tr("That isn't a language file for this app: it has no "
+                            "\"strings\" section."))
+    dest = user_dir()
+    dest.mkdir(parents=True, exist_ok=True)
+    target = dest / f"{code}.json"
+    if path.resolve() != target.resolve():
+        target.write_bytes(path.read_bytes())
+    return code
 
 
 def reset():

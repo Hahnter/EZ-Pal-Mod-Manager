@@ -419,6 +419,12 @@ Translations that ship with a release go in `lang/` as `<code>.json`; the build
 bundles them. Players can also put them in `%LOCALAPPDATA%\PalModManager\lang`
 or a `lang` folder beside the exe.
 
+Players reach all of it from the globe button at the top of the main window
+(`LanguageWindow` in `palmods_gui.py`): the list of languages, **Load language
+file…** (`pallang.import_file`, which copies a file into the lang folder) and
+**Help translate…**. The window also opens once on the first start that has a
+translation to offer, unless `language` is already set in `settings.json`.
+
 ## Building from source
 
 Windows only. Developed and tested on Python 3.14.

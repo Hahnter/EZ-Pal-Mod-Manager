@@ -49,29 +49,37 @@ of their own.
 
 ## Languages
 
-The app is in English, and it can show any language someone has translated it
-into. Pick one from the **⋯** menu under **Language**. The menu keeps the word
-"Language" beside a translated name, so you can always find your way back. The
-switch takes effect when the app restarts, and it offers to restart for you.
+Click the **globe button** at the top of the app (it shows the language in
+use, like "English"). Click a language in the list and the app restarts in it.
+The first time the app starts with a translation available, it shows this list
+by itself, and if Windows is already set to a language that has a translation,
+the app starts in that one.
 
-To translate it yourself:
+**Got a language file from someone?** Click the globe, then **Load language
+file…**, and pick the `.json` file. The app puts it in the right place and
+switches to it. Loading a newer copy of the language you're using updates it.
 
-1. In the **⋯** menu, choose **Language > Add or edit a translation**. A folder
-   opens with `template.json` selected. It holds every line of text in the app.
+If you picked a language you can't read, the globe button is still at the top,
+and the ⋯ menu keeps the English word "(Language)" beside the translated one.
+
+### Translating the app
+
+1. Click the globe, then **Help translate…**. A folder opens with
+   `template.json` selected. It holds every line of text in the app.
 2. Copy `template.json` and rename the copy to your language code: `zh.json`,
    `ko.json`, `ja.json`, `pt-BR.json` and so on.
 3. Open the copy in any text editor. Set `"language"` to your language's own
    name, then replace the English on the right side of each line. Leave the
    left side alone, and keep anything in `{curly braces}` exactly as it is:
    the app fills those in.
-4. Save it as UTF-8 and pick your language from the menu.
+4. Save it as UTF-8, click the globe and pick your language.
 
 Lines you leave in English stay English, so a half-done translation still
 works. Lines with `"one"` and `"other"` are for numbers: `"one"` is used for 1,
 `"other"` for everything else. Languages without plurals only need `"other"`.
 
-Language files can also go in a `lang` folder beside `EZPalModManager.exe`. If
-you translate the app, share your file and it can ship with the next release.
+If you translate the app, share your file and it can ship with the next
+release, so everyone gets that language without loading anything.
 
 ## The in-game panel
 

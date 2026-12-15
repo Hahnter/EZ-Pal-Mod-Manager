@@ -154,7 +154,7 @@ def texts(widget):
 DATA = re.compile(r"PalMiniMap|OffMod|BrokenMod|NiceSky_P|Wrong|UE4SS|F5|"
                   r"EZ Pal Mod Manager|Palworld|\d+|[\w.-]+\.(pak|txt|dll|ini|json|lua)|"
                   r"pmm-|Steam|Win64|ue4ss|~mods|LogicMods|Pal\b|lua|pak|c\+\+|"
-                  r"Nexus|CurseForge|^menu$|\[keys\]")
+                  r"Nexus|CurseForge|^menu$|\[keys\]|Pseudo \(test\)|English|Deutsch")
 
 
 def untranslated(items):
@@ -174,15 +174,73 @@ check("the window shows pseudo text", sum("«" in t for t in shown) > 10, len(sh
 missing = untranslated(shown)
 check("every label in the main window is translated", not missing, missing)
 
-menu = app._language_menu(root)
-labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1)
-          if menu.type(i) == "command"]
-check("language menu lists English and the translations",
-      any("English" in lab for lab in labels) and any("Pseudo" in lab for lab in labels), labels)
-check("the current language is ticked", any(lab.startswith("✓") and "Pseudo" in lab
-                                            for lab in labels), labels)
 check("menu title keeps the English word", "(Language)" in app._language_label(),
       app._language_label())
+
+check.section("language window")
+lw = G.LanguageWindow(app)
+pump(0.2)
+names_shown = texts(lw)
+check("lists English and the translations",
+      "English" in names_shown and "Pseudo (test)" in names_shown, names_shown)
+check("the globe button names the language in use",
+      any(t.strip() == "Pseudo (test)" for t in texts(app.root.winfo_children()[0])))
+picked = []
+app.set_language = lambda code, reload=False: picked.append((code, reload))
+lw._pick("de")
+check("clicking a language switches to it", picked == [("de", False)], picked)
+
+# Load language file: a file someone sent, from anywhere on disk.
+sent = SB / "downloads" / "ko.json"
+sent.parent.mkdir(exist_ok=True)
+sent.write_text(json.dumps({"language": "한국어", "strings": {"Install": "설치"}},
+                           ensure_ascii=False), "utf-8")
+lw = G.LanguageWindow(app)
+G.filedialog.askopenfilename = lambda **kw: str(sent)
+picked.clear()
+lw._load()
+check("load copies it into the lang folder", (user / "ko.json").is_file())
+check("and switches to it", picked == [("ko", False)], picked)
+check("and lists it", pallang.available().get("ko") == "한국어")
+for bad, why in ((SB / "downloads" / "template.json", "the template"),
+                 (SB / "downloads" / "notes.txt", "not .json"),
+                 (SB / "downloads" / "broken.json", "not JSON")):
+    bad.write_text("{ nope" if why == "not JSON" else json.dumps({"strings": {}}), "utf-8")
+    try:
+        pallang.import_file(bad)
+        check(f"refuses {why}", False)
+    except ValueError as exc:
+        check(f"refuses {why}, saying why", str(exc) != "", str(exc))
+sent2 = SB / "downloads" / "xx.json"
+sent2.write_bytes(pseudo.read_bytes())
+lw = G.LanguageWindow(app)
+G.filedialog.askopenfilename = lambda **kw: str(sent2)
+picked.clear()
+lw._load()
+check("loading the language in use again restarts to read it", picked == [("xx", True)], picked)
+
+check.section("first launch")
+restarted = []
+app.restart = lambda: restarted.append(True)
+settings = SB / "data" / "settings.json"
+saved_lang = os.environ.pop("PMM_LANG")
+settings.write_text(json.dumps({"language": ""}), "utf-8")
+check("asks when there's a translation and no choice yet", app._should_ask_language())
+settings.write_text(json.dumps({"language": "en"}), "utf-8")
+check("doesn't ask once a language is chosen", not app._should_ask_language())
+os.environ["PMM_LANG"] = saved_lang
+settings.write_text(json.dumps({"language": ""}), "utf-8")
+first = G.LanguageWindow(app, first_run=True)
+first._pick("de")
+check("first launch: picking another language restarts", restarted == [True])
+check("and saves the choice", json.loads(settings.read_text("utf-8")).get("language") == "de")
+settings.write_text(json.dumps({"language": ""}), "utf-8")
+after = []
+first = G.LanguageWindow(app, first_run=True, then=lambda: after.append(True))
+first._close()
+check("closing keeps the current language and doesn't ask again",
+      json.loads(settings.read_text("utf-8")).get("language") == "xx")
+check("then carries on (to finding Palworld)", after == [True])
 
 import palwindows as W                      # noqa: E402
 cfg_entry = next(e for e in app._entries_cache if e["name"] == "PalMiniMap")
@@ -196,6 +254,7 @@ windows = {
     "mod info": lambda: app.open_info(cfg_entry),
     "setup": lambda: G.SetupWindow(app),
     "configure": lambda: G.ConfigWindow(app, cfg_entry["name"], cfg_entry["configs"]),
+    "language": lambda: G.LanguageWindow(app),
 }
 for name, opener in windows.items():
     before = set(root.winfo_children())

@@ -180,6 +180,120 @@ class SetupWindow(tk.Toplevel):
         self.app.switch_install(self.chosen)
 
 
+# ============================================================== language
+class LanguageWindow(tk.Toplevel):
+    """Pick the app's language, load a file someone sent you, or help
+    translate. Opened from the globe button, the ⋯ menu, and once on first
+    launch when there's more than English to choose from."""
+
+    def __init__(self, app, first_run=False, then=None):
+        super().__init__(app.root)
+        self.app, self.first_run, self.then = app, first_run, then
+        self.title(app._language_label())
+        self.geometry("540x500")
+        self.configure(bg=BG)
+        self.transient(app.root)
+        self.after(10, lambda: dark_titlebar(self))
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.grab_set()
+
+        head = tk.Frame(self, bg=BG)
+        head.pack(fill="x", padx=20, pady=(18, 0))
+        tk.Label(head, text=tr("Choose your language") if first_run else tr("Language"),
+                 bg=BG, fg=TEXT, font=app.f_title).pack(anchor="w")
+        tk.Label(head, text=tr("Click a language to use it. The app restarts to switch."),
+                 bg=BG, fg=DIM, font=app.f_small, wraplength=490,
+                 justify="left").pack(anchor="w", pady=(4, 0))
+
+        foot = tk.Frame(self, bg=BG)
+        foot.pack(side="bottom", fill="x", padx=20, pady=(0, 18))
+        button(foot, tr("Continue") if first_run else tr("Close"), self._close,
+               "primary", app.f_name, (18, 8)).pack(side="right")
+        button(foot, tr("Load language file…"), self._load, "quiet",
+               app.f_small, (12, 8)).pack(side="left")
+        button(foot, tr("Help translate…"), self._help, "ghost",
+               app.f_small, (10, 8)).pack(side="left", padx=6)
+
+        wrap, self.body = scroller(self, BG)
+        wrap.pack(fill="both", expand=True, padx=20, pady=14)
+        self._fill()
+
+    def _fill(self):
+        for w in self.body.winfo_children():
+            w.destroy()
+        current = pallang.chosen()
+        names = pallang.available()
+        for code in sorted(names, key=lambda c: (c != pallang.ENGLISH, names[c].lower())):
+            on = code == current
+            row = tk.Frame(self.body, bg=RAISED if on else SURFACE, highlightthickness=1,
+                           highlightbackground=ACCENT if on else LINE, cursor="hand2")
+            row.pack(fill="x", pady=3)
+            inner = tk.Frame(row, bg=row["bg"], cursor="hand2")
+            inner.pack(fill="x", padx=12, pady=8)
+            parts = [tk.Label(inner, text=names[code], bg=row["bg"], fg=TEXT,
+                              font=self.app.f_name, anchor="w", cursor="hand2"),
+                     tk.Label(inner, text=code, bg=row["bg"], fg=FAINT,
+                              font=self.app.f_small, cursor="hand2")]
+            parts[0].pack(side="left")
+            parts[1].pack(side="left", padx=8)
+            if on:
+                mark = icon("check", GOOD, 16)
+                tick = tk.Label(inner, image=mark, bg=row["bg"])
+                tick._img = mark
+                tick.pack(side="right")
+            for w in (row, inner, *parts):
+                w.bind("<Button-1>", lambda _e, c=code: self._pick(c))
+        if len(names) == 1:
+            tk.Label(self.body, text=tr("No translations yet. If you load one, "
+                                        "or make one with Help translate, it "
+                                        "shows up here."),
+                     bg=BG, fg=FAINT, font=self.app.f_small, wraplength=420,
+                     justify="left").pack(anchor="w", pady=(10, 0))
+        for problem in pallang.problems():
+            tk.Label(self.body, text=tr("Couldn't read {problem}", problem=problem),
+                     bg=BG, fg=WARN, font=self.app.f_small, wraplength=420,
+                     justify="left").pack(anchor="w", pady=(6, 0))
+
+    def _pick(self, code, reload=False):
+        if self.first_run:
+            # Saved even when it's the language already showing, so the
+            # question isn't asked again.
+            palpaths.save_settings({"language": code})
+            if code != pallang.chosen() or reload:
+                self.app.restart()
+                return
+            self._close()
+            return
+        self.destroy()
+        self.app.set_language(code, reload=reload)
+
+    def _load(self):
+        path = filedialog.askopenfilename(
+            parent=self, title=tr("Choose a language file"),
+            filetypes=[(tr("Language files"), "*.json"), (tr("All files"), "*.*")])
+        if not path:
+            return
+        try:
+            code = pallang.import_file(path)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("EZ Pal Mod Manager", str(exc), parent=self)
+            return
+        # Loading the language already in use is an update to it: restart to
+        # read the new file.
+        self._pick(code, reload=code == pallang.chosen())
+
+    def _help(self):
+        self.app.open_language_folder()
+
+    def _close(self):
+        if self.first_run:
+            palpaths.save_settings({"language": pallang.chosen()})
+        then = self.then
+        self.destroy()
+        if then:
+            then()
+
+
 # ============================================================== installer
 class InstallWindow(tk.Toplevel):
     """Show what an archive contains and where each piece would go.
@@ -655,9 +769,16 @@ class App:
 
         self._chrome()
 
+        ask_language = self._should_ask_language()
         if palpaths.game() is None:
-            self.root.after(120, lambda: SetupWindow(self, first_run=True))
+            if ask_language:
+                self.root.after(120, lambda: LanguageWindow(
+                    self, first_run=True, then=lambda: SetupWindow(self, first_run=True)))
+            else:
+                self.root.after(120, lambda: SetupWindow(self, first_run=True))
         else:
+            if ask_language:
+                self.root.after(400, lambda: LanguageWindow(self, first_run=True))
             self.reload(full=True)
             if pending_install:
                 self.root.after(200, lambda: self.queue_installs(pending_install))
@@ -686,6 +807,11 @@ class App:
         more = button(band, "", self.more_menu, "quiet", self.f_body, (9, 7),
                       icon_name="more")
         more.pack(side="right")
+        # The language is one click away, under a globe people look for when
+        # they can't read the app, and named in its own language.
+        button(band, pallang.available().get(pallang.chosen(), "English"),
+               self.open_language, "quiet", self.f_small, (10, 7),
+               icon_name="globe").pack(side="right", padx=(0, 8))
 
         tk.Label(band, image=palicons.logo_photo(40), bg=BG).pack(side="left",
                                                                   padx=(0, 14))
@@ -1799,7 +1925,7 @@ class App:
         installs.add_command(label=tr("Add another install…"),
                              command=lambda: SetupWindow(self))
         m.add_cascade(label=tr("Switch install"), menu=installs)
-        m.add_cascade(label=self._language_label(), menu=self._language_menu(m))
+        m.add_command(label=self._language_label() + "…", command=self.open_language)
         m.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
         m.grab_release()
 
@@ -1811,24 +1937,20 @@ class App:
         label = tr("Language")
         return label if label == "Language" else f"{label} (Language)"
 
-    def _language_menu(self, parent):
-        langs = dark_menu(parent, self.f_small)
-        current = pallang.chosen()
-        names = pallang.available()
-        for code in sorted(names, key=lambda c: (c != pallang.ENGLISH, names[c].lower())):
-            mark = "✓  " if code == current else "     "
-            langs.add_command(label=f"{mark}{names[code]}",
-                              command=lambda c=code: self.set_language(c))
-        langs.add_separator()
-        langs.add_command(label=tr("Add or edit a translation…"),
-                          command=self.open_language_folder)
-        for problem in pallang.problems():
-            langs.add_command(label=tr("Couldn't read {problem}", problem=problem),
-                              state="disabled")
-        return langs
+    def open_language(self):
+        LanguageWindow(self)
 
-    def set_language(self, code):
-        if code == pallang.chosen():
+    @staticmethod
+    def _should_ask_language():
+        """Ask once, on the first start that has a translation to offer."""
+        if os.environ.get("PMM_LANG"):
+            return False
+        if palpaths.load_settings().get("language"):
+            return False
+        return len(pallang.available()) > 1
+
+    def set_language(self, code, reload=False):
+        if code == pallang.chosen() and not reload:
             return
         palpaths.save_settings({"language": code})
         name = pallang.available().get(code, code)
@@ -1851,6 +1973,7 @@ class App:
         # A one-file build must not hand its unpack folder to the new copy:
         # this one deletes it on exit.
         env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+        env.pop("PMM_LANG", None)      # the saved choice decides, not this run's
         try:
             subprocess.Popen(args, env=env, close_fds=True)
         except OSError as exc:
@@ -1872,7 +1995,7 @@ class App:
             tr("To translate the app, copy {template}, rename the copy to your "
                "language code (for example zh.json or ko.json), and translate "
                "the text in it. Keep anything in {{curly braces}} as it is.\n\n"
-               "Then pick your language from this menu.",
+               "Then use Load language file, or pick it from the Language window.",
                template=pallang.TEMPLATE_NAME))
 
     def open_log(self):

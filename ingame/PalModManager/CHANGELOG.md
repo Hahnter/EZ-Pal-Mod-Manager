@@ -4,15 +4,20 @@
 
 **Language files**
 
-- The app can now be translated. All its text comes from a language file, and
-  **Language** in the **⋯** menu picks one. English stays built in.
-- **Language > Add or edit a translation** opens the folder for language files
-  with `template.json`, every line of the app in English, ready to copy and
-  translate. The README says how.
+- The app can now be translated. All its text comes from a language file.
+  English stays built in.
+- A globe button at the top shows the language in use. Click it to pick
+  another; the app restarts in it.
+- The first time the app starts with a translation available, it asks which
+  language you want. If Windows is set to a language there's a translation
+  for, the app starts in it.
+- **Load language file…** takes a `.json` file someone sent you, puts it in
+  the right place and switches to it.
+- **Help translate…** opens the language folder with `template.json`, every
+  line of the app in English, ready to copy and translate. The README says
+  how.
 - A translation that misses lines, or breaks one, falls back to English for
   those lines instead of failing.
-- If Windows is set to a language there's a translation for, the app starts in
-  it. Choosing English in the menu keeps it in English.
 
 ## 1.1.4
 
