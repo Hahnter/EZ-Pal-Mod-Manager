@@ -195,7 +195,8 @@ def main():
     for file, line, msg in problems:
         print(f"{file}:{line}: {msg}")
     if "--check" in sys.argv:
-        current = TEMPLATE.read_text("utf8") if TEMPLATE.is_file() else ""
+        # Git on Windows may check it out with CRLF line endings.
+        current = (TEMPLATE.read_text("utf8") if TEMPLATE.is_file() else "").replace("\r\n", "\n")
         if current != text:
             print(f"{TEMPLATE.relative_to(ROOT)} is out of date: run tools/make_template.py")
             sys.exit(1)
