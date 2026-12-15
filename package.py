@@ -8,6 +8,7 @@ Pal Insight and PalMiniMap use.
     PalModManager-0.1.0.zip
       README.md
       CHANGELOG.md
+      lang/template.json
       Pal/Binaries/Win64/ue4ss/Mods/PalModManager/
         enabled.txt
         Scripts/main.lua
@@ -56,6 +57,12 @@ def main():
         if exe.is_file():
             z.write(exe, exe.name)
             written.append(exe.name)
+        # The translator template (and any shipped translations) beside the
+        # exe: the app reads a lang folder next to itself, so a player can
+        # drop their own translation in there.
+        for p in sorted((HERE / "lang").glob("*.json")):
+            z.write(p, f"lang/{p.name}")
+            written.append(f"lang/{p.name}")
         for doc in ("README.md", "CHANGELOG.md"):
             p = MOD / doc
             if p.is_file():

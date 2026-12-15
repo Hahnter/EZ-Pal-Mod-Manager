@@ -33,6 +33,7 @@ import re
 from pathlib import Path
 
 import palpaths
+from pallang import tr
 
 SETTINGS = Path("Mods") / "PalModSettings.ini"
 SECTION = "PalModSettings"
@@ -42,8 +43,8 @@ CLIENT_APPID = "1623730"
 ITEM_URL = "https://steamcommunity.com/sharedfiles/filedetails/?id={id}"
 
 # What each install type is called in the app.
-TYPE_LABELS = {"UE4SS": "UE4SS", "Lua": "script mod", "PalSchema": "PalSchema mod",
-               "LogicMods": "blueprint pak", "Paks": "pak"}
+TYPE_LABELS = {"UE4SS": "UE4SS", "Lua": tr("script mod"), "PalSchema": tr("PalSchema mod"),
+               "LogicMods": tr("blueprint pak"), "Paks": "pak"}
 # Pocketpair's uploader accepts a type in any case; the loader's names are these.
 _TYPES = {t.lower(): t for t in TYPE_LABELS}
 # Install types whose start UE4SS writes to its log.
@@ -368,7 +369,7 @@ def packages(game, settings=None, server=False):
             info = {}
         package = info.get("packagename")
         if not isinstance(package, str) or not package.strip():
-            item["error"] = "its Info.json can't be read"
+            item["error"] = tr("its Info.json can't be read")
             out.append(item)
             continue
         item["package"] = package.strip()
@@ -455,8 +456,8 @@ def menu(server=False, short=False):
     """Where Workshop mods are switched on and off: the game's own menu, or
     on a dedicated server, which has none, its settings file."""
     if server:
-        return "this server's Mods\\PalModSettings.ini"
-    return "Mod Management" if short else "Palworld's Options > Mod Management"
+        return tr("this server's Mods\\PalModSettings.ini")
+    return tr("Mod Management") if short else tr("Palworld's Options > Mod Management")
 
 
 # What the Workshop's UE4SS does when the game next starts.

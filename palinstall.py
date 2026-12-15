@@ -28,14 +28,15 @@ import palmods
 import palpaths
 import palregistry
 import palsafety
+from pallang import N_, tr, trn
 
 ARCHIVE_SUFFIXES = {".zip", ".7z", ".rar"}
 
 # Kinds, in the order they are reported.
-UE4SS_MOD = "UE4SS mod"
+UE4SS_MOD = N_("UE4SS mod")      # ids; shown with tr()
 PALSCHEMA = "PalSchema"
-LOGIC_PAK = "blueprint pak"
-CONTENT_PAK = "content pak"
+LOGIC_PAK = N_("blueprint pak")
+CONTENT_PAK = N_("content pak")
 
 
 def mod_kind(component):
@@ -79,9 +80,9 @@ def can_read(path):
     if suf in (".7z", ".rar"):
         if _seven_zip():
             return True, ""
-        return False, (f"{suf} archives need 7-Zip installed. Extract it "
-                       f"yourself and install the folder instead.")
-    return False, f"Not a mod archive ({suf or 'no extension'})."
+        return False, (tr("{suf} archives need 7-Zip installed. Extract it "
+                       "yourself and install the folder instead.", suf=suf))
+    return False, tr("Not a mod archive ({value}).", value=suf or 'no extension')
 
 
 # An archive is a stranger's file. Big Palworld mods (model swaps) run to a
@@ -125,17 +126,17 @@ def _check_sizes(members):
     total = 0
     for n, (size, packed) in enumerate(members, 1):
         if n > MAX_FILES:
-            raise InstallError(f"That archive holds more than {MAX_FILES} "
-                               f"files. No Palworld mod is that big.")
+            raise InstallError(tr("That archive holds more than {max_files} "
+                               "files. No Palworld mod is that big.", max_files=MAX_FILES))
         total += size
         if total > MAX_UNPACKED:
-            raise InstallError("That archive would unpack to more than "
-                               f"{MAX_UNPACKED // 1024 ** 3} GB. No Palworld "
-                               "mod is that big, so it wasn't opened.")
+            raise InstallError(tr("That archive would unpack to more than "
+                               "{value} GB. No Palworld "
+                               "mod is that big, so it wasn't opened.", value=MAX_UNPACKED // 1024 ** 3))
         if packed and size > 10 * 1024 ** 2 and size / packed > MAX_RATIO:
-            raise InstallError("A file in that archive expands to more than "
-                               f"{MAX_RATIO} times its packed size, which is "
-                               "what a zip bomb does. It wasn't opened.")
+            raise InstallError(tr("A file in that archive expands to more than "
+                               "{max_ratio} times its packed size, which is "
+                               "what a zip bomb does. It wasn't opened.", max_ratio=MAX_RATIO))
 
 
 def _safe_extract_zip(src, dest):
@@ -162,8 +163,8 @@ def _safe_extract_zip(src, dest):
                         break
                     left -= len(block)
                     if left < 0:
-                        raise InstallError(f"{name} unpacks to more than its "
-                                           f"archive says. It wasn't opened.")
+                        raise InstallError(tr("{name} unpacks to more than its "
+                                           "archive says. It wasn't opened.", name=name))
                     fdst.write(block)
 
 
@@ -177,11 +178,11 @@ def _check_unpacked(root):
     sizes = []
     for p in root.rglob("*"):
         if p.is_symlink() or (os.name == "nt" and _is_junction(p)):
-            raise InstallError(f"{p.name} in that archive is a link to "
-                               f"somewhere else on disk. It wasn't installed.")
+            raise InstallError(tr("{name} in that archive is a link to "
+                               "somewhere else on disk. It wasn't installed.", name=p.name))
         if not inside(p, root):
-            raise InstallError("That archive tried to write outside its "
-                               "folder. It wasn't installed.")
+            raise InstallError(tr("That archive tried to write outside its "
+                               "folder. It wasn't installed."))
         if p.is_file():
             sizes.append((p.stat().st_size, 0))
     _check_sizes(sizes)
@@ -217,7 +218,7 @@ def unpack(path, into):
                          capture_output=True, text=True,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if res.returncode != 0:
-        raise InstallError(f"7-Zip could not read that archive:\n{res.stderr.strip()[:400]}")
+        raise InstallError(tr("7-Zip could not read that archive:\n{value}", value=res.stderr.strip()[:400]))
     _check_unpacked(into)
     return into
 
@@ -322,7 +323,7 @@ def inspect(source, game_paths=None):
             "dest": dest_ue4ss / name, "root": mod_root,
             "files": [(p, dest_ue4ss / name / p.relative_to(mod_root))
                       for p in files],
-            "note": f"{kind} mod",
+            "note": tr("{kind} mod", kind=kind),
         })
 
     # --- PalSchema -----------------------------------------------------
@@ -342,7 +343,7 @@ def inspect(source, game_paths=None):
             "dest_off": schema_off / name,
             "files": [(p, dest_schema / name / p.relative_to(schema_root))
                       for p in files],
-            "note": "PalSchema patch - needs the PalSchema mod installed",
+            "note": tr("PalSchema patch - needs the PalSchema mod installed"),
         })
 
     # --- paks ----------------------------------------------------------
@@ -364,11 +365,11 @@ def inspect(source, game_paths=None):
         folder = declared or guessed or "~mods"
         if declared and guessed and declared != guessed:
             warnings.append(
-                f"{p.name}: the archive puts it in {declared}, but its contents "
-                f"look like a {desc}. Using {declared} - the author's choice.")
+                tr("{name}: the archive puts it in {declared}, but its contents "
+                "look like a {desc}. Using {declared} - the author's choice.", name=p.name, declared=declared, desc=desc))
         elif not declared and not guessed:
-            warnings.append(f"{p.name}: couldn't tell what kind of pak it is "
-                            f"({desc}); defaulting to ~mods.")
+            warnings.append(tr("{name}: couldn't tell what kind of pak it is "
+                            "({desc}); defaulting to ~mods.", name=p.name, desc=desc))
 
         target_dir = dest_logic if folder == "LogicMods" else dest_mods
         files = [(p, target_dir / p.name)]
@@ -390,37 +391,39 @@ def inspect(source, game_paths=None):
         })
 
     if theirs:
-        one = len(theirs) == 1
-        warnings.append(
-            f"{and_list(theirs)} {'comes' if one else 'come'} from the "
-            f"Steam Workshop here, and Palworld keeps {'its' if one else 'their'} "
-            f"files itself, so {'it was' if one else 'they were'} left out. "
-            f"Updates come from the Workshop.")
+        warnings.append(trn(
+            "{names} comes from the Steam Workshop here, and Palworld keeps its "
+            "files itself, so it was left out. Updates come from the Workshop.",
+            "{names} come from the Steam Workshop here, and Palworld keeps their "
+            "files itself, so they were left out. Updates come from the Workshop.",
+            len(theirs), names=and_list(theirs)))
     into_workshop = [c["name"] for c in components
                      if c["kind"] in (UE4SS_MOD, PALSCHEMA) and in_workshop]
     if into_workshop:
-        one = len(into_workshop) == 1
-        warnings.append(
-            f"UE4SS here is the one Palworld installs from the Steam Workshop, "
-            f"so {', '.join(into_workshop)} {'goes' if one else 'go'} into its "
-            f"folder and {'loads' if one else 'load'} from there. Palworld "
-            f"manages that folder: if a Workshop update to UE4SS ever removes "
-            f"{'it' if one else 'them'}, install {'it' if one else 'them'} again.")
+        warnings.append(trn(
+            "UE4SS here is the one Palworld installs from the Steam Workshop, "
+            "so {names} goes into its folder and loads from there. Palworld "
+            "manages that folder: if a Workshop update to UE4SS ever removes "
+            "it, install it again.",
+            "UE4SS here is the one Palworld installs from the Steam Workshop, "
+            "so {names} go into its folder and load from there. Palworld "
+            "manages that folder: if a Workshop update to UE4SS ever removes "
+            "them, install them again.",
+            len(into_workshop), names=', '.join(into_workshop)))
     needs_ue4ss = [c["name"] for c in components
                    if c["kind"] in (UE4SS_MOD, LOGIC_PAK, PALSCHEMA)]
     if needs_ue4ss and not palmods.ue4ss_status(paths)["installed"]:
-        warnings.append(
-            "UE4SS isn't installed in this Palworld, so "
-            + ", ".join(needs_ue4ss)
-            + " won't load until it is. Content paks work without it.")
+        warnings.append(tr(
+            "UE4SS isn't installed in this Palworld, so {names} won't load "
+            "until it is. Content paks work without it.", names=", ".join(needs_ue4ss)))
 
     skipped = [p.relative_to(tmp).as_posix()
                for p in _iter_files(tmp) if p not in claimed]
     if not components:
         warnings.append(
-            "Nothing recognisable as a Palworld mod was found. A UE4SS mod "
+            tr("Nothing recognisable as a Palworld mod was found. A UE4SS mod "
             "needs Scripts/main.lua or dlls/main.dll; otherwise the archive "
-            "should contain a .pak.")
+            "should contain a .pak."))
 
     return {
         "tmp": tmp, "source": src, "game": game, "components": components,
@@ -559,9 +562,9 @@ def apply(plan, components=None, enable=True, backup=True, link=None):
                     shutil.rmtree(off)
                 else:
                     results.append(
-                        f"Skipped {c['name']}: it is in both PalSchema\\mods and "
-                        f"PalSchema\\{palmods.PALSCHEMA_OFF}. Delete the copy "
-                        f"you don't want, then install it again.")
+                        tr("Skipped {name}: it is in both PalSchema\\mods and "
+                        "PalSchema\\{palschema_off}. Delete the copy "
+                        "you don't want, then install it again.", name=c['name'], palschema_off=palmods.PALSCHEMA_OFF))
                     continue
             if off.is_dir():
                 on.parent.mkdir(parents=True, exist_ok=True)
@@ -639,11 +642,13 @@ def apply(plan, components=None, enable=True, backup=True, link=None):
                     pass
         results.append(
             f"{c['name']}: {plural(len(written), 'file')} -> {where}"
-            + (f"  ({replaced} replaced, backups kept)" if replaced else ""))
+            + (tr("  ({count} replaced, backups kept)", count=replaced) if replaced else ""))
         if kept:
             results.append(
-                f"Kept your settings in {', '.join(kept)}. The new version of "
-                f"{'each' if len(kept) > 1 else 'it'} is beside it as .new")
+                tr("Kept your settings in {files}. The new version of each is "
+                   "beside it as .new", files=', '.join(kept)) if len(kept) > 1 else
+                tr("Kept your settings in {files}. The new version of it is "
+                   "beside it as .new", files=', '.join(kept)))
         installed.append(c)
 
     # README and pictures that shipped loose in the download are not mod
@@ -652,11 +657,11 @@ def apply(plan, components=None, enable=True, backup=True, link=None):
         got = palmedia.capture_from_archive([c["name"] for c in installed],
                                             plan["tmp"], plan["skipped"])
         if got["description"] or got["images"]:
-            bits = ((["description"] if got["description"] else [])
+            bits = (([tr("description")] if got["description"] else [])
                     + ([plural(got['images'], 'picture')] if got["images"] else []))
-            results.append("Kept from the download: " + " and ".join(bits))
+            results.append(tr("Kept from the download: {things}", things=and_list(bits)))
     if page and installed:
-        results.append("Linked to " + describe_link(page))
+        results.append(tr("Linked to {page}", page=describe_link(page)))
     # Installed switched on, they haven't had a chance to start yet: until
     # the game runs, the list says they start next launch.
     if enable and installed:
@@ -671,9 +676,9 @@ def apply(plan, components=None, enable=True, backup=True, link=None):
 def describe_link(fields):
     """'Nexus mod 3915', 'its CurseForge page', 'github.com/...'"""
     if fields.get("source") == "Nexus" and fields.get("id"):
-        return f"Nexus mod {fields['id']}"
+        return tr("Nexus mod {id}", id=fields['id'])
     if fields.get("source") in ("Nexus", "CurseForge"):
-        return f"its {fields['source']} page"
+        return tr("its {source} page", source=fields['source'])
     return fields.get("url", "")
 
 
@@ -722,14 +727,14 @@ def uninstall(name, mod_path=None, pak_path=None, kind=None):
     game = palmods.game_root()
     if kind == "workshop":
         # Steam and the game own those files. Unsubscribing removes them.
-        raise InstallError(f"'{name}' is a Steam Workshop mod. Unsubscribe from "
-                           f"it on its Workshop page, and Steam and Palworld "
-                           f"remove it.")
+        raise InstallError(tr("'{name}' is a Steam Workshop mod. Unsubscribe from "
+                           "it on its Workshop page, and Steam and Palworld "
+                           "remove it.", name=name))
     if kind is None:
         kinds = palregistry.receipt_kinds(name, game)
         if len(kinds) > 1:
-            raise InstallError(f"'{name}' is {palmods.describe_kinds(kinds)} "
-                               f"here. Say which one to remove.")
+            raise InstallError(tr("'{name}' is {describe_kinds} "
+                               "here. Say which one to remove.", name=name, describe_kinds=palmods.describe_kinds(kinds)))
         kind = kinds[0] if kinds else None
     removed, notes = [], []
     rec = palregistry.receipt(kind, name, game) if kind else None
@@ -754,7 +759,7 @@ def uninstall(name, mod_path=None, pak_path=None, kind=None):
                             cand.unlink()
                             removed.append(cand)
                     except OSError as exc:
-                        notes.append(f"could not delete {cand.name}: {exc}")
+                        notes.append(tr("could not delete {name}: {exc}", name=cand.name, exc=exc))
         # Take the folders too, but only if no files of anyone else's remain.
         # Empty directories left behind by the deletion do not count -- a mod
         # with Scripts/ would otherwise never be fully removed.
@@ -770,13 +775,13 @@ def uninstall(name, mod_path=None, pak_path=None, kind=None):
                 if root.is_dir() and not any(f.is_file() for f in root.rglob("*")):
                     shutil.rmtree(root, ignore_errors=True)
                 elif root.is_dir():
-                    notes.append(f"kept {root.name}: files remain that we did not install")
+                    notes.append(tr("kept {name}: files remain that we did not install", name=root.name))
         if elsewhere:
-            notes.append(f"skipped {plural(elsewhere, 'file')} recorded outside "
-                         f"this install")
+            notes.append(tr("skipped {files} recorded outside "
+                         "this install", files=plural(elsewhere, 'file')))
         palregistry.drop_receipt(kind, name, game)
     else:
-        notes.append("no install record - removing what is on disk")
+        notes.append(tr("no install record - removing what is on disk"))
         if mod_path and Path(mod_path).is_dir() and in_install(mod_path, game):
             folder = Path(mod_path)
             removed += [p for p in folder.rglob("*") if p.is_file()]
@@ -839,11 +844,11 @@ def scaffold(name, game_paths=None):
     """Create an empty, working UE4SS Lua mod and register it as yours."""
     clean = "".join(ch for ch in name if ch.isalnum() or ch in "_- ").strip()
     if not clean:
-        raise InstallError("Give the mod a name.")
+        raise InstallError(tr("Give the mod a name."))
     paths = game_paths or palmods.discover()
     dest = paths["ue4ss_mods"] / clean
     if dest.exists():
-        raise InstallError(f"A mod folder named {clean} already exists.")
+        raise InstallError(tr("A mod folder named {clean} already exists.", clean=clean))
 
     (dest / "Scripts").mkdir(parents=True)
     (dest / "Scripts" / "main.lua").write_text(
@@ -868,7 +873,7 @@ def package(mod_path, out_dir=None):
     """
     src = Path(mod_path)
     if not src.is_dir():
-        raise InstallError("That mod is not a folder on disk.")
+        raise InstallError(tr("That mod is not a folder on disk."))
     out_dir = Path(out_dir or (palpaths.data_dir() / "packaged"))
     out_dir.mkdir(parents=True, exist_ok=True)
 

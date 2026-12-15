@@ -34,7 +34,9 @@ import palpaths
 import palregistry
 import palsafety
 import palwindows
+import pallang
 import palworkshop
+from pallang import N_, tr, trn
 from paltext import and_list
 
 from palui import (open_link, BG, SURFACE, RAISED, HOVER, LINE, TEXT, DIM, FAINT, ACCENT, GOOD, WARN, BAD, PEND,
@@ -46,7 +48,8 @@ from palui import (open_link, BG, SURFACE, RAISED, HOVER, LINE, TEXT, DIM, FAINT
 
 # Filters shown as tabs above the list. The point is to answer the two
 # questions people actually open this for: what is broken, and what is on.
-FILTERS = ("All", "Working", "Problems", "Off")
+# The English names are ids; tr() is applied where they're shown.
+FILTERS = (N_("All"), N_("Working"), N_("Problems"), N_("Off"))
 
 
 # ============================================================== setup
@@ -62,7 +65,7 @@ class SetupWindow(tk.Toplevel):
     def __init__(self, app, first_run=False):
         super().__init__(app.root)
         self.app, self.chosen = app, None
-        self.title("Palworld folder")
+        self.title(tr("Palworld folder"))
         self.geometry("660x420")
         self.configure(bg=BG)
         self.transient(app.root)
@@ -71,21 +74,21 @@ class SetupWindow(tk.Toplevel):
 
         head = tk.Frame(self, bg=BG)
         head.pack(fill="x", padx=20, pady=(18, 0))
-        tk.Label(head, text="Where is Palworld?", bg=BG, fg=TEXT,
+        tk.Label(head, text=tr("Where is Palworld?"), bg=BG, fg=TEXT,
                  font=app.f_title).pack(anchor="w")
-        msg = ("Pick your install so the app knows where mods go."
+        msg = (tr("Pick your install so the app knows where mods go.")
                if not first_run else
-               "Palworld was not found automatically. Pick the folder that "
+               tr("Palworld was not found automatically. Pick the folder that "
                "contains Pal\\Binaries: usually …\\steamapps\\common\\Palworld "
-               "on Steam, or XboxGames\\Palworld\\Content on Game Pass.")
+               "on Steam, or XboxGames\\Palworld\\Content on Game Pass."))
         # The last install is still on disk but the game itself is gone: that's
         # what uninstalling in Steam leaves behind (mods and UE4SS stay).
         saved = palpaths.load_settings().get("game_path")
         if first_run and saved and Path(saved).is_dir() and not palpaths.validate(saved)[0]:
-            msg = (f"Palworld is no longer installed at {saved}. Your mods, UE4SS "
-                   f"and saves are still there. Reinstall Palworld to the same "
-                   f"folder in Steam and they'll be picked up again, or choose "
-                   f"another install below.")
+            msg = (tr("Palworld is no longer installed at {saved}. Your mods, UE4SS "
+                   "and saves are still there. Reinstall Palworld to the same "
+                   "folder in Steam and they'll be picked up again, or choose "
+                   "another install below.", saved=saved))
         tk.Label(head, text=msg, bg=BG, fg=DIM, font=app.f_small,
                  wraplength=600, justify="left").pack(anchor="w", pady=(4, 0))
 
@@ -95,11 +98,11 @@ class SetupWindow(tk.Toplevel):
         foot.pack(side="bottom", fill="x", padx=20, pady=(0, 18))
         self.status = tk.Label(foot, text="", bg=BG, fg=DIM, font=app.f_small)
         self.status.pack(side="left")
-        button(foot, "Use this folder", self._accept, "primary",
+        button(foot, tr("Use this folder"), self._accept, "primary",
                app.f_name, (18, 8)).pack(side="right")
-        button(foot, "Browse…", self._browse, "quiet", app.f_small,
+        button(foot, tr("Browse…"), self._browse, "quiet", app.f_small,
                (14, 8)).pack(side="right", padx=8)
-        button(foot, "Search again", self._scan, "ghost",
+        button(foot, tr("Search again"), self._scan, "ghost",
                app.f_small).pack(side="right")
 
         wrap, self.body = scroller(self, BG)
@@ -112,11 +115,11 @@ class SetupWindow(tk.Toplevel):
         hits = palpaths.known_installs()
         current = palpaths.game()
         if not hits:
-            tk.Label(self.body, text="No install found. Use Browse to pick it.",
+            tk.Label(self.body, text=tr("No install found. Use Browse to pick it."),
                      bg=BG, fg=WARN, font=self.app.f_body).pack(anchor="w", pady=12)
             return
         for h in hits:
-            self._option(h["path"], f"{h['label']}  ·  found via {h['source']}",
+            self._option(h["path"], tr("{label}  ·  found via {source}", label=h['label'], source=h['source']),
                          selected=current and Path(h["path"]) == Path(current))
 
     def _option(self, path, source, selected=False):
@@ -135,11 +138,11 @@ class SetupWindow(tk.Toplevel):
             w.configure(cursor="hand2")
         if selected:
             self.chosen = Path(path)
-            self.status.config(text="Currently in use.")
+            self.status.config(text=tr("Currently in use."))
 
     def _pick(self, path):
         self.chosen = Path(path)
-        self.status.config(text=f"Selected {Path(path).name}")
+        self.status.config(text=tr("Selected {name}", name=Path(path).name))
         self._scan_mark()
 
     def _scan_mark(self):
@@ -147,31 +150,31 @@ class SetupWindow(tk.Toplevel):
             w.destroy()
         hits = palpaths.known_installs()
         for h in hits:
-            self._option(h["path"], f"{h['label']}  ·  found via {h['source']}",
+            self._option(h["path"], tr("{label}  ·  found via {source}", label=h['label'], source=h['source']),
                          selected=Path(h["path"]) == self.chosen)
         if self.chosen and not any(Path(h["path"]) == self.chosen for h in hits):
-            self._option(self.chosen, "you picked it", selected=True)
+            self._option(self.chosen, tr("you picked it"), selected=True)
 
     def _browse(self):
-        picked = filedialog.askdirectory(title="Select your Palworld folder")
+        picked = filedialog.askdirectory(title=tr("Select your Palworld folder"))
         if not picked:
             return
         fixed = palpaths.normalise(picked)
         if not fixed:
             messagebox.showerror(
                 "EZ Pal Mod Manager",
-                "That is not a Palworld install.\n\nPick the folder that "
+                tr("That is not a Palworld install.\n\nPick the folder that "
                 "contains Pal\\Binaries: usually …\\steamapps\\common\\Palworld "
-                "on Steam, or XboxGames\\Palworld\\Content on Game Pass.",
+                "on Steam, or XboxGames\\Palworld\\Content on Game Pass."),
                 parent=self)
             return
         self.chosen = fixed
         self._scan_mark()
-        self.status.config(text=f"Selected {fixed}")
+        self.status.config(text=tr("Selected {fixed}", fixed=fixed))
 
     def _accept(self):
         if not self.chosen:
-            self.status.config(text="Pick a folder first.")
+            self.status.config(text=tr("Pick a folder first."))
             return
         self.destroy()
         self.app.switch_install(self.chosen)
@@ -188,7 +191,7 @@ class InstallWindow(tk.Toplevel):
     def __init__(self, app, source, remaining=0):
         super().__init__(app.root)
         self.app, self.plan, self.vars = app, None, {}
-        self.title("Install mod" + (f"  ({remaining} more after this)" if remaining else ""))
+        self.title(tr("Install mod") + (tr("  ({remaining} more after this)", remaining=remaining) if remaining else ""))
         self.geometry("760x640")
         self.minsize(620, 420)
         self.configure(bg=BG)
@@ -200,7 +203,7 @@ class InstallWindow(tk.Toplevel):
         self.h1 = tk.Label(head, text=Path(source).name, bg=BG, fg=TEXT,
                            font=app.f_title, anchor="w")
         self.h1.pack(anchor="w")
-        self.sub = tk.Label(head, text="Reading…", bg=BG, fg=DIM,
+        self.sub = tk.Label(head, text=tr("Reading…"), bg=BG, fg=DIM,
                             font=app.f_small, anchor="w", justify="left",
                             wraplength=700)
         self.sub.pack(anchor="w", pady=(4, 0))
@@ -209,14 +212,14 @@ class InstallWindow(tk.Toplevel):
         # the file name, a CurseForge one needs the page pasted.
         linkrow = tk.Frame(head, bg=BG)
         linkrow.pack(fill="x", pady=(12, 0))
-        tk.Label(linkrow, text="Mod page", bg=BG, fg=DIM, font=app.f_small,
-                 width=9, anchor="w").pack(side="left")
+        tk.Label(linkrow, text=tr("Mod page"), bg=BG, fg=DIM, font=app.f_small,
+                 width=max(9, len(tr("Mod page")) + 1), anchor="w").pack(side="left")
         self.link_var = tk.StringVar()
         self.link_entry = tk.Entry(linkrow, textvariable=self.link_var, bg=RAISED,
                                    fg=TEXT, insertbackground=TEXT, relief="flat",
                                    font=app.f_small)
         self.link_entry.pack(side="left", fill="x", expand=True, ipady=5, ipadx=6)
-        button(linkrow, "Paste link", self._paste_link, "quiet", app.f_small,
+        button(linkrow, tr("Paste link"), self._paste_link, "quiet", app.f_small,
                (10, 5)).pack(side="left", padx=(6, 0))
         self.link_note = tk.Label(head, text="", bg=BG, fg=FAINT, font=app.f_small,
                                   anchor="w")
@@ -227,15 +230,15 @@ class InstallWindow(tk.Toplevel):
         foot = tk.Frame(self, bg=BG)
         foot.pack(side="bottom", fill="x", padx=20, pady=(0, 18))
         self.enable_var = tk.BooleanVar(value=True)
-        tk.Checkbutton(foot, text="Turn on after installing",
+        tk.Checkbutton(foot, text=tr("Turn on after installing"),
                        variable=self.enable_var, bg=BG, fg=TEXT,
                        selectcolor=RAISED, activebackground=BG,
                        activeforeground=TEXT, font=app.f_small, bd=0,
                        highlightthickness=0, cursor="hand2").pack(side="left")
-        self.go = button(foot, "Install", self._install, "primary",
+        self.go = button(foot, tr("Install"), self._install, "primary",
                          app.f_name, (20, 8))
         self.go.pack(side="right")
-        button(foot, "Cancel", self._close, "quiet", app.f_small,
+        button(foot, tr("Cancel"), self._close, "quiet", app.f_small,
                (14, 8)).pack(side="right", padx=8)
 
         wrap, self.body = scroller(self)
@@ -257,11 +260,11 @@ class InstallWindow(tk.Toplevel):
         plan = self.plan
         comps = plan["components"]
         guess = palregistry.from_filename(plan["source"])
-        bits = [f"{plural(len(comps), 'mod')}, {plural(plan['total_files'], 'file')}"]
+        bits = [tr("{mods}, {files}", mods=plural(len(comps), 'mod'), files=plural(plan['total_files'], 'file'))]
         if guess.get("source") == "Nexus":
-            bits.append(f"Nexus mod {guess['id']}, version {guess.get('version','?')}")
+            bits.append(tr("Nexus mod {id}, version {version}", id=guess['id'], version=guess.get('version','?')))
         elif guess.get("version"):
-            bits.append(f"version {guess['version']}")
+            bits.append(tr("version {version}", version=guess['version']))
         self.sub.config(text="   ·   ".join(bits), fg=DIM)
         self._prefill_link(comps, guess)
 
@@ -280,20 +283,20 @@ class InstallWindow(tk.Toplevel):
         extras = palmedia.archive_extras(plan["skipped"])
         kept = extras["readmes"][:1] + extras["images"]
         if kept:
-            bits = (["its README as the description"] if extras["readmes"] else []) + \
+            bits = ([tr("its README as the description")] if extras["readmes"] else []) + \
                    ([plural(len(extras['images']), 'picture')] if extras["images"] else [])
             tk.Label(self.body,
-                     text="Also kept as mod info: " + " and ".join(bits) + ".",
+                     text=tr("Also kept as mod info: {things}.", things=and_list(bits)),
                      bg=SURFACE, fg=GOOD, font=self.app.f_small, anchor="w",
                      justify="left", wraplength=660).pack(fill="x", padx=16, pady=(8, 0))
         ignored = [f for f in plan["skipped"] if f not in kept]
         if ignored:
-            are = "isn't" if len(ignored) == 1 else "aren't"
+            names = ", ".join(ignored[:3]) + ("…" if len(ignored) > 3 else "")
             tk.Label(self.body,
-                     text=f"{plural(len(ignored), 'file')} in the archive {are} "
-                          f"part of a mod and will be skipped "
-                          f"({', '.join(ignored[:3])}"
-                          f"{'…' if len(ignored) > 3 else ''})",
+                     text=trn("{n} file in the archive isn't part of a mod and "
+                              "will be skipped ({names})",
+                              "{n} files in the archive aren't part of a mod and "
+                              "will be skipped ({names})", len(ignored), names=names),
                      bg=SURFACE, fg=FAINT, font=self.app.f_small, anchor="w",
                      justify="left", wraplength=660).pack(fill="x", padx=16,
                                                           pady=(8, 4))
@@ -316,7 +319,7 @@ class InstallWindow(tk.Toplevel):
                        cursor="hand2").pack(side="left", padx=(0, 8))
         tk.Label(top, text=c["name"], bg=RAISED, fg=TEXT,
                  font=app.f_name).pack(side="left")
-        Pill(top, c["kind"], DIM, SURFACE, RAISED, app.f_pill).pack(side="left", padx=6)
+        Pill(top, tr(c["kind"]), DIM, SURFACE, RAISED, app.f_pill).pack(side="left", padx=6)
         tk.Label(top, text=plural(len(c['files']), 'file'), bg=RAISED, fg=FAINT,
                  font=app.f_small).pack(side="right")
 
@@ -328,8 +331,8 @@ class InstallWindow(tk.Toplevel):
                      font=app.f_small, anchor="w").pack(fill="x", padx=12)
         if clash:
             tk.Label(card,
-                     text=f"Replaces {plural(len(clash), 'existing file')}. The old "
-                          f"copies are kept as .pmm-bak.",
+                     text=tr("Replaces {existing_files}. The old "
+                          "copies are kept as .pmm-bak.", existing_files=plural(len(clash), 'existing file')),
                      bg=RAISED, fg=WARN, font=app.f_small, anchor="w"
                      ).pack(fill="x", padx=12, pady=(2, 0))
 
@@ -354,10 +357,10 @@ class InstallWindow(tk.Toplevel):
                       if palregistry.url_for(c["name"])
                       and str(palregistry.url_for(c["name"])).startswith("http")), None)
         if known:
-            self._link_origin = "kept from the last install"
+            self._link_origin = tr("kept from the last install")
             self.link_var.set(known)
         elif guess.get("source") == "Nexus" and guess.get("url"):
-            self._link_origin = "from the Nexus file name"
+            self._link_origin = tr("from the Nexus file name")
             self.link_var.set(guess["url"])
         else:
             self._link_changed()
@@ -381,7 +384,7 @@ class InstallWindow(tk.Toplevel):
                 raw = ""
             if not raw or "\n" in raw:
                 self.link_note.config(
-                    text="Copy the mod page's address from your browser first.",
+                    text=tr("Copy the mod page's address from your browser first."),
                     fg=WARN)
                 return
             link = raw
@@ -395,24 +398,24 @@ class InstallWindow(tk.Toplevel):
             if clip:
                 src = palmedia.parse_link(clip)["source"]
                 self.link_note.config(
-                    text=f"Optional. There's a {src} link on your clipboard. "
-                         f"Press Paste link to use it.", fg=GOOD)
+                    text=tr("Optional. There's a {src} link on your clipboard. "
+                         "Press Paste link to use it.", src=src), fg=GOOD)
             else:
                 self.link_note.config(
-                    text="Optional. Paste the Nexus or CurseForge page you "
-                         "downloaded this from, so the mod links back to it.",
+                    text=tr("Optional. Paste the Nexus or CurseForge page you "
+                         "downloaded this from, so the mod links back to it."),
                     fg=FAINT)
             return
         fields = palinstall.link_fields(text)
         what = palinstall.describe_link(fields)
         origin = f" ({self._link_origin})" if self._link_origin else ""
         if fields["source"] in ("Nexus", "CurseForge"):
-            self.link_note.config(text=f"Will link to {what}{origin}.", fg=GOOD)
+            self.link_note.config(text=tr("Will link to {what}{origin}.", what=what, origin=origin), fg=GOOD)
         elif text.startswith(("http://", "https://")):
-            self.link_note.config(text=f"Will link to this page{origin}.", fg=DIM)
+            self.link_note.config(text=tr("Will link to this page{origin}.", origin=origin), fg=DIM)
         else:
-            self.link_note.config(text="That doesn't look like a web address; "
-                                       "it'll be saved as a note.", fg=WARN)
+            self.link_note.config(text=tr("That doesn't look like a web address; "
+                                       "it'll be saved as a note."), fg=WARN)
         self._link_origin = ""
 
     @staticmethod
@@ -426,7 +429,7 @@ class InstallWindow(tk.Toplevel):
     def _install(self):
         chosen = [c for var, c in self.vars.values() if var.get()]
         if not chosen:
-            messagebox.showinfo("EZ Pal Mod Manager", "Nothing selected.", parent=self)
+            messagebox.showinfo("EZ Pal Mod Manager", tr("Nothing selected."), parent=self)
             return
         try:
             lines = palinstall.apply(self.plan, chosen,
@@ -434,19 +437,19 @@ class InstallWindow(tk.Toplevel):
                                      link=self.link_var.get())
         except OSError as exc:
             messagebox.showerror("EZ Pal Mod Manager",
-                                 f"Install failed:\n\n{exc}", parent=self)
+                                 tr("Install failed:\n\n{exc}", exc=exc), parent=self)
             return
         queued = bool(self.app._install_queue)
         self._close(advance=False)
         self.app.reload(full=True)
-        self.app.flash(f"Installed {plural(len(chosen), 'mod')}. "
-                       f"{'It loads' if len(chosen) == 1 else 'They load'} the next "
-                       f"time you play.")
+        self.app.flash(trn("Installed {n} mod. It loads the next time you play.",
+                           "Installed {n} mods. They load the next time you play.",
+                           len(chosen)))
         # With more downloads queued, don't stop for a dialog after each one.
         if not queued:
             messagebox.showinfo("EZ Pal Mod Manager",
                                 "\n".join(lines) +
-                                "\n\nRestart Palworld for these to take effect.")
+                                tr("\n\nRestart Palworld for these to take effect."))
         self.app._next_install()
 
     def _close(self, advance=True):
@@ -474,7 +477,7 @@ class ConfigWindow(tk.Toplevel):
         self.configs = [Path(c) for c in configs]
         self.edits = {}          # path -> {field id: new value}
 
-        self.title(f"{mod_name} settings")
+        self.title(tr("{mod_name} settings", mod_name=mod_name))
         self.geometry("640x620")
         self.minsize(520, 380)
         self.configure(bg=BG)
@@ -493,7 +496,7 @@ class ConfigWindow(tk.Toplevel):
         foot.pack(side="bottom", fill="x", padx=18, pady=(0, 16))
         self.status = tk.Label(foot, text="", bg=BG, fg=DIM, font=app.f_small)
         self.status.pack(side="left")
-        self.save_btn = tk.Button(foot, text="Save", command=self.save, bd=0,
+        self.save_btn = tk.Button(foot, text=tr("Save"), command=self.save, bd=0,
                                   relief="flat", bg=RAISED, fg=FAINT,
                                   font=app.f_name, padx=20, pady=8,
                                   state="disabled", cursor="arrow")
@@ -513,15 +516,15 @@ class ConfigWindow(tk.Toplevel):
                      font=app.f_name).pack(side="left")
             tk.Label(hdr, text=f"  {info['kind']}", bg=SURFACE, fg=FAINT,
                      font=app.f_pill).pack(side="left")
-            tk.Button(hdr, text="Open file", bd=0, relief="flat", bg=SURFACE,
+            tk.Button(hdr, text=tr("Open file"), bd=0, relief="flat", bg=SURFACE,
                       fg=FAINT, font=app.f_small, cursor="hand2",
                       activebackground=SURFACE, activeforeground=ACCENT,
                       command=lambda p=path: self._open(p)).pack(side="right")
 
             if info["kind"] == "lua":
                 tk.Label(self.body,
-                         text="This is a Lua file, so it opens in your editor rather "
-                              "than here, where a bad edit could break the mod.",
+                         text=tr("This is a Lua file, so it opens in your editor rather "
+                              "than here, where a bad edit could break the mod."),
                          bg=SURFACE, fg=FAINT, font=app.f_small, anchor="w",
                          justify="left").pack(fill="x", padx=16, pady=(0, 4))
                 continue
@@ -530,7 +533,7 @@ class ConfigWindow(tk.Toplevel):
                          fg=BAD, font=app.f_small, anchor="w").pack(fill="x", padx=16)
                 continue
             if not info["fields"]:
-                tk.Label(self.body, text="   No editable settings found.",
+                tk.Label(self.body, text=tr("   No editable settings found."),
                          bg=SURFACE, fg=FAINT, font=app.f_small,
                          anchor="w").pack(fill="x", padx=16)
                 continue
@@ -577,7 +580,7 @@ class ConfigWindow(tk.Toplevel):
 
     def _touch(self):
         n = sum(len(v) for v in self.edits.values())
-        self.status.config(text=f"{plural(n, 'setting')} changed")
+        self.status.config(text=tr("{settings} changed", settings=plural(n, 'setting')))
         self.save_btn.config(state="normal", bg=ACCENT, fg=ON_ACCENT,
                              cursor="hand2", activebackground=ACCENT_HI,
                              activeforeground=ON_ACCENT)
@@ -597,10 +600,10 @@ class ConfigWindow(tk.Toplevel):
                 msgs.append(palmods.save_config(spath, updates))
         self.edits.clear()
         self.save_btn.config(state="disabled", bg=RAISED, fg=FAINT, cursor="arrow")
-        self.status.config(text="Saved. Takes effect the next time you play.")
+        self.status.config(text=tr("Saved. Takes effect the next time you play."))
         if msgs:
             messagebox.showinfo("EZ Pal Mod Manager", "\n".join(msgs) +
-                                "\n\nRestart Palworld for these to take effect.")
+                                tr("\n\nRestart Palworld for these to take effect."))
 
 
 # ============================================================== main window
@@ -675,10 +678,10 @@ class App:
 
         # Actions are packed before the title so a narrow window squeezes
         # the title block, never the buttons.
-        self.play_btn = button(band, "Play", self.play, "primary", self.f_play,
+        self.play_btn = button(band, tr("Play"), self.play, "primary", self.f_play,
                                (22, 7), icon_name="play")
         self.play_btn.pack(side="right")
-        button(band, "Install", self.install_dialog, "quiet", self.f_body,
+        button(band, tr("Install"), self.install_dialog, "quiet", self.f_body,
                (14, 7), icon_name="download").pack(side="right", padx=8)
         more = button(band, "", self.more_menu, "quiet", self.f_body, (9, 7),
                       icon_name="more")
@@ -708,7 +711,7 @@ class App:
         for name in FILTERS:
             holder = tk.Frame(self.tabs, bg=SURFACE, cursor="hand2")
             holder.pack(side="left", padx=(0, 20))
-            lbl = tk.Label(holder, text=name, bg=SURFACE, fg=DIM,
+            lbl = tk.Label(holder, text=tr(name), bg=SURFACE, fg=DIM,
                            font=self.f_body, cursor="hand2")
             lbl.pack(pady=(0, 6))
             line = tk.Frame(holder, bg=SURFACE, height=2)
@@ -726,7 +729,7 @@ class App:
                                      fg=TEXT, insertbackground=TEXT,
                                      relief="flat", font=self.f_body, width=24)
         self.search_entry.pack(side="left", padx=(0, 10), pady=6)
-        self.placeholder = tk.Label(sf, text="Search mods", bg=RAISED,
+        self.placeholder = tk.Label(sf, text=tr("Search mods"), bg=RAISED,
                                     fg=FAINT, font=self.f_body)
         self.placeholder.place(in_=self.search_entry, x=2, y=0)
         self.placeholder.bind("<Button-1>",
@@ -745,9 +748,9 @@ class App:
         self.status = tk.Label(inner, text="", bg=BG, fg=DIM, font=self.f_small,
                                anchor="w", justify="left")
         self.status.pack(side="left")
-        self.apply_btn = button(inner, "Apply changes", self.apply, "light",
+        self.apply_btn = button(inner, tr("Apply changes"), self.apply, "light",
                                 self.f_name, (16, 6))
-        self.revert_btn = button(inner, "Undo", self.revert, "ghost",
+        self.revert_btn = button(inner, tr("Undo"), self.revert, "ghost",
                                  self.f_small, (10, 6), icon_name="undo")
 
         wrap, self.bodyf = scroller(self.root)
@@ -809,13 +812,13 @@ class App:
                                    ("missing", "broken", "conflict") else WARN, 14))
         server = data["install"]["kind"] == "server"
         if not self._running:
-            self.play_btn.config(text=" Start server" if server else " Play")
+            self.play_btn.config(text=tr(" Start server") if server else tr(" Play"))
         self._entries_cache = self._build_entries()
         self.render()
 
-    UE4SS_PLAIN = {"ok": "UE4SS ready", "warn": "UE4SS needs attention",
-                   "missing": "UE4SS not installed", "broken": "UE4SS not working",
-                   "conflict": "UE4SS installed twice"}
+    UE4SS_PLAIN = {"ok": tr("UE4SS ready"), "warn": tr("UE4SS needs attention"),
+                   "missing": tr("UE4SS not installed"), "broken": tr("UE4SS not working"),
+                   "conflict": tr("UE4SS installed twice")}
 
     def _meta_text(self, data):
         """One plain line under the title. Build numbers and layouts live in
@@ -823,9 +826,10 @@ class App:
         from datetime import datetime
         when = (data["log"]["when"] or "").split(".")[0]
         try:
-            played = "last played " + datetime.fromisoformat(when).strftime("%d %b, %H:%M")
+            played = tr("last played {when}",
+                        when=datetime.fromisoformat(when).strftime("%d %b, %H:%M"))
         except ValueError:
-            played = "not played with mods yet"
+            played = tr("not played with mods yet")
         return "   ·   ".join((data["install"]["label"],
                                self.UE4SS_PLAIN.get(data["ue4ss"]["state"], "UE4SS"),
                                played))
@@ -833,8 +837,8 @@ class App:
     def switch_install(self, path):
         """Point the app at another install (a second copy, or a server)."""
         if self._pending() and not messagebox.askyesno(
-                "EZ Pal Mod Manager", "Switching discards changes you haven't "
-                                   "applied. Continue?"):
+                "EZ Pal Mod Manager", tr("Switching discards changes you haven't "
+                                   "applied. Continue?")):
             return
         ok, msg = palpaths.set_game(path)
         if not ok:
@@ -845,7 +849,7 @@ class App:
         self.rows.clear()
         self._paths = None
         self.reload(full=True)
-        self.flash(f"Switched to {palpaths.label(path)}")
+        self.flash(tr("Switched to {label}", label=palpaths.label(path)))
 
     def _build_entries(self):
         """Flatten both mod kinds into one list of display records.
@@ -873,31 +877,34 @@ class App:
                 c = conflicts["pairs"][idx]
                 other = c["mods"][1] if c["mods"][0] == name else c["mods"][0]
                 n = c["assets"]
-                same = "the same game file" if n == 1 else f"{n} of the same game files"
+                same = trn("the same game file", "{n} of the same game files", n)
                 if not on:
                     continue
                 if c["live"]:
                     if c["winner"] == name:
-                        notes.append(f"Changes {same} as {other}. The game uses "
-                                     f"this mod's version, so {other} may not "
-                                     f"fully work.")
+                        notes.append(tr("Changes {same} as {other}. The game uses "
+                                     "this mod's version, so {other} may not "
+                                     "fully work.", same=same, other=other))
                         warn = True
                     else:
-                        uses = "uses" if c["sure"] else "probably uses"
-                        notes.append(f"Changes {same} as {other}, and the game "
-                                     f"{uses} {other}'s version, so this mod may "
-                                     f"not fully work.")
+                        notes.append(tr("Changes {same} as {other}, and the game "
+                                     "uses {other}'s version, so this mod may "
+                                     "not fully work.", same=same, other=other)
+                                     if c["sure"] else
+                                     tr("Changes {same} as {other}, and the game "
+                                     "probably uses {other}'s version, so this mod may "
+                                     "not fully work.", same=same, other=other))
                         problem = True
                 else:
-                    notes.append(f"Changes {same} as {other}. If you switch "
-                                 f"{other} on, only one of them will take effect.")
+                    notes.append(tr("Changes {same} as {other}. If you switch "
+                                 "{other} on, only one of them will take effect.", same=same, other=other))
             for what in (on and paks and data.get("core_overrides", {}).get(name)) or []:
-                notes.append(f"Replaces {what}. Mods like this often stop "
-                             f"working, or crash the game, after a game update.")
+                notes.append(tr("Replaces {what}. Mods like this often stop "
+                             "working, or crash the game, after a game update.", what=what))
                 warn = True
             if on and paks and name in conflicts["no_patch_suffix"]:
-                notes.append("Its file name doesn't end in _P, so it probably "
-                             "can't change the game's own files.")
+                notes.append(tr("Its file name doesn't end in _P, so it probably "
+                             "can't change the game's own files."))
                 warn = True
             shared = {}
             scripts = kind in ("ue4ss", "workshop")
@@ -907,14 +914,16 @@ class App:
                         shared.setdefault(other, []).append(k["key"])
             for other, ks in shared.items():
                 which = and_list(ks)
-                notes.append(f"{which} {'is' if len(ks) == 1 else 'are'} also "
-                             f"used by {other}, so one key press triggers both "
-                             f"mods.")
+                notes.append(trn("{which} is also used by {other}, so one key "
+                              "press triggers both mods.",
+                              "{which} are also used by {other}, so one key "
+                              "press triggers both mods.", len(ks),
+                              which=which, other=other))
                 warn = True
             if name in patch["regressed"]:
-                notes.append(f"Worked on {patch['regressed'][name]}, but hasn't "
-                             f"loaded since the game updated. Check for a newer "
-                             f"version of this mod.")
+                notes.append(tr("Worked on {build}, but hasn't "
+                             "loaded since the game updated. Check for a newer "
+                             "version of this mod.", build=patch['regressed'][name]))
                 problem = True
             return notes, warn, problem
 
@@ -924,28 +933,28 @@ class App:
             if not age or "predate" not in age:
                 return None
             years = age.split("y", 1)[0]
-            return (f"Released over {plural(int(years), 'year')} ago, so it may "
-                    f"not work with the current version of Palworld.")
+            return (tr("Released over {years} ago, so it may "
+                    "not work with the current version of Palworld.", years=plural(int(years), 'year')))
 
         def bp_reason(p):
             """Why a LogicMods mod didn't start, from what the log shows."""
             log = data["log"]
             if not log.get("found"):
-                return ("There's no UE4SS log yet, so it can't be checked. "
-                        "Play once with UE4SS installed.")
+                return (tr("There's no UE4SS log yet, so it can't be checked. "
+                        "Play once with UE4SS installed."))
             if not log.get("bp_ran"):
-                return ("BPModLoaderMod, the part of UE4SS that starts LogicMods "
+                return (tr("BPModLoaderMod, the part of UE4SS that starts LogicMods "
                         "mods, didn't run the last time you played, so no "
                         "LogicMods mod started. Check that BPModLoaderMod is "
-                        "switched on.")
-            return ("BPModLoaderMod ran the last time you played but didn't "
+                        "switched on."))
+            return (tr("BPModLoaderMod ran the last time you played but didn't "
                     "pick this mod up. Check that it's a LogicMods mod and "
-                    "that its download is complete.")
+                    "that its download is complete."))
 
         def after_patch(name, state, colour):
             """A mod last seen loading before the game updated."""
             if name in patch["unverified"] and state == "working":
-                return "worked before update", DIM
+                return N_("worked before update"), DIM
             return state, colour
 
         for m in self._data["ue4ss_mods"]:
@@ -955,30 +964,30 @@ class App:
             # did: a mod turned off after a session it loaded in would
             # otherwise be reported as "loaded" while it is plainly off.
             if m["failures"] and m["enabled"]:
-                state, colour, health = "error", BAD, "problem"
+                state, colour, health = N_("error"), BAD, "problem"
             elif not m["enabled"]:
-                state, colour, health = "off", FAINT, "off"
+                state, colour, health = N_("off"), FAINT, "off"
             elif m["loaded"]:
-                state, colour, health = "working", GOOD, "working"
+                state, colour, health = N_("working"), GOOD, "working"
             elif palregistry.mod_id("ue4ss", m["name"]) in waiting:
-                state, colour, health = "starts next launch", DIM, "working"
+                state, colour, health = N_("starts next launch"), DIM, "working"
             else:
-                state, colour, health = "didn't start", WARN, "problem"
+                state, colour, health = N_("didn't start"), WARN, "problem"
             notes = list(m["failures"]) if m["enabled"] else []
             if m.get("list_conflict"):
-                notes.append(f"UE4SS keeps two lists of mods (mods.txt and "
-                             f"mods.json), and they disagree about this one. It "
-                             f"went by {m.get('list_used') or 'mods.txt'}. "
-                             f"Switching the mod off and on again fixes both.")
+                notes.append(tr("UE4SS keeps two lists of mods (mods.txt and "
+                             "mods.json), and they disagree about this one. It "
+                             "went by {value}. "
+                             "Switching the mod off and on again fixes both.", value=m.get('list_used') or 'mods.txt'))
             if not m["enabled"] and m["loaded"]:
-                notes.append("Switched off. It was on the last time you played, "
-                             "and stays off from your next game.")
+                notes.append(tr("Switched off. It was on the last time you played, "
+                             "and stays off from your next game."))
             if m.get("also_in"):
-                notes.append(f"Another copy is in {and_list(m['also_in'])}. Delete "
-                             f"one so the game doesn't load it twice.")
+                notes.append(tr("Another copy is in {also_in}. Delete "
+                             "one so the game doesn't load it twice.", also_in=and_list(m['also_in'])))
             if m.get("inactive_root"):
-                notes.append("It's in a UE4SS folder the game doesn't use, so it "
-                             "won't load. Move it into ue4ss\\Mods.")
+                notes.append(tr("It's in a UE4SS folder the game doesn't use, so it "
+                             "won't load. Move it into ue4ss\\Mods."))
                 health = "problem"
             meta = reg.get(m["name"], {})
             if (age := old_release(meta)):
@@ -1001,33 +1010,33 @@ class App:
 
         for p in self._data["pak_mods"]:
             if p["misplaced"]:
-                state, colour, health = "wrong folder", BAD, "problem"
+                state, colour, health = N_("wrong folder"), BAD, "problem"
             elif p["disabled"]:
-                state, colour, health = "off", FAINT, "off"
+                state, colour, health = N_("off"), FAINT, "off"
             elif p["folder"] == "LogicMods":
                 if p["loaded"]:
-                    state, colour, health = "working", GOOD, "working"
+                    state, colour, health = N_("working"), GOOD, "working"
                 elif p.get("bp_failure"):
-                    state, colour, health = "error", BAD, "problem"
+                    state, colour, health = N_("error"), BAD, "problem"
                 elif palregistry.mod_id("pak", p["name"]) in waiting:
-                    state, colour, health = "starts next launch", DIM, "working"
+                    state, colour, health = N_("starts next launch"), DIM, "working"
                 else:
-                    state, colour, health = "didn't start", WARN, "problem"
+                    state, colour, health = N_("didn't start"), WARN, "problem"
             else:
                 # Content paks never write to the log, so "on" is all anyone
                 # can truthfully say without looking in game.
-                state, colour, health = "on", DIM, "working"
+                state, colour, health = N_("on"), DIM, "working"
             meta = reg.get(p["name"], {})
             notes = []
             if p["misplaced"]:
-                kind_of = ("a blueprint mod" if p["expected_folder"] == "LogicMods"
-                           else "a content mod")
-                notes.append(f"This is {kind_of}, so it belongs in "
-                             f"{p['expected_folder']}, not {p['folder']}. Move it "
-                             f"to Pal\\Content\\Paks\\{p['expected_folder']}.")
+                kind_of = (tr("a blueprint mod") if p["expected_folder"] == "LogicMods"
+                           else tr("a content mod"))
+                notes.append(tr("This is {kind_of}, so it belongs in "
+                             "{expected_folder}, not {folder}. Move it "
+                             "to Pal\\Content\\Paks\\{expected_folder}.", kind_of=kind_of, expected_folder=p['expected_folder'], folder=p['folder']))
             if p.get("error"):
-                notes.append(f"The app couldn't read this file ({p['error']}). "
-                             f"It may be damaged; try downloading it again.")
+                notes.append(tr("The app couldn't read this file ({error}). "
+                             "It may be damaged; try downloading it again.", error=p['error']))
             if state == "error":
                 notes.append(p["bp_failure"])
             elif state == "didn't start":
@@ -1052,15 +1061,15 @@ class App:
 
         for sm in data.get("palschema_mods", []):
             if not sm["enabled"]:
-                state, colour, health = "off", FAINT, "off"
+                state, colour, health = N_("off"), FAINT, "off"
             elif not sm["framework"]:
-                state, colour, health = "needs PalSchema", BAD, "problem"
+                state, colour, health = N_("needs PalSchema"), BAD, "problem"
             elif not sm["framework_on"]:
-                state, colour, health = "PalSchema off", WARN, "problem"
+                state, colour, health = N_("PalSchema off"), WARN, "problem"
             elif sm["loaded"]:
-                state, colour, health = "working", GOOD, "working"
+                state, colour, health = N_("working"), GOOD, "working"
             else:
-                state, colour, health = "on", DIM, "working"
+                state, colour, health = N_("on"), DIM, "working"
             meta = reg.get(sm["name"], {})
             out.append(dict(
                 warn=False, id=palregistry.mod_id("palschema", sm["name"]),
@@ -1068,8 +1077,8 @@ class App:
                 kind="palschema", where="PalSchema",
                 extra=", ".join(sm["sections"]), on=sm["enabled"], state=state,
                 colour=colour, health=health,
-                note=("Needs PalSchema, which isn't installed. Use Install "
-                      "PalSchema to add it." if not sm["framework"] else ""),
+                note=(tr("Needs PalSchema, which isn't installed. Use Install "
+                      "PalSchema to add it.") if not sm["framework"] else ""),
                 path=sm["path"], pak_path=None, configs=[],
                 source=palregistry.describe_source(sm["name"], meta),
                 url=palregistry.url_for(sm["name"], meta),
@@ -1080,55 +1089,58 @@ class App:
             live = w["enabled"] and w["applies"] and not w["error"]
             notes, warn = [], False
             if w["error"]:
-                state, colour, health = "can't read", BAD, "problem"
-                notes.append(f"The app couldn't read Workshop item {w['item']}: "
-                             f"{w['error']}")
+                state, colour, health = N_("can't read"), BAD, "problem"
+                notes.append(tr("The app couldn't read Workshop item {item}: "
+                             "{error}", item=w['item'], error=w['error']))
             elif not w["listed"]:
-                state, colour, health = "off", FAINT, "off"
+                state, colour, health = N_("off"), FAINT, "off"
             elif not w["enabled"]:
                 # Every mod is off in the game's own menu; a banner says so.
-                state, colour, health = "mods off in game", WARN, "off"
+                state, colour, health = N_("mods off in game"), WARN, "off"
             elif not w["applies"]:
-                state = ("nothing to install" if not w["for_other"]
-                         else "for the game only" if server else "for servers only")
+                state = (N_("nothing to install") if not w["for_other"]
+                         else N_("for the game only") if server else N_("for servers only"))
                 colour, health = DIM, "off"
             elif w["failures"]:
-                state, colour, health = "error", BAD, "problem"
+                state, colour, health = N_("error"), BAD, "problem"
             elif w["needs"]:
-                state, colour, health = "can't start", BAD, "problem"
+                state, colour, health = N_("can't start"), BAD, "problem"
             elif w["loaded"]:
-                state, colour, health = "working", GOOD, "working"
+                state, colour, health = N_("working"), GOOD, "working"
             elif mid in waiting:
-                state, colour, health = "starts next launch", DIM, "working"
+                state, colour, health = N_("starts next launch"), DIM, "working"
             elif w["deps_missing"] or w["deps_off"]:
-                state, colour, health = "needs another mod", BAD, "problem"
+                state, colour, health = N_("needs another mod"), BAD, "problem"
             elif w["loggable"]:
-                state, colour, health = "didn't start", WARN, "problem"
+                state, colour, health = N_("didn't start"), WARN, "problem"
             else:
                 # Paks and PalSchema mods don't announce themselves.
-                state, colour, health = "on", DIM, "working"
+                state, colour, health = N_("on"), DIM, "working"
             if live:
                 notes += w["failures"]
                 if w["needs"]:
                     notes.append(w["needs"])
                 missing = w["deps_missing"]
                 if missing:
-                    notes.append(f"Needs {and_list(missing)}, which you "
-                                 f"aren't subscribed to. Subscribe on the "
-                                 f"Workshop page.")
+                    notes.append(tr("Needs {missing}, which you "
+                                 "aren't subscribed to. Subscribe on the "
+                                 "Workshop page.", missing=and_list(missing)))
                 if w["deps_off"]:
-                    notes.append(f"Needs {and_list(w['deps_off'])} switched on.")
+                    notes.append(tr("Needs {deps_off} switched on.", deps_off=and_list(w['deps_off'])))
             if w["duplicate"] and w["listed"]:
                 others = w["duplicate"]
-                notes.append(f"{and_list(others)} {'has' if len(others) == 1 else 'have'} "
-                             f"the same internal name as this mod, and the game "
-                             f"loads only one of them. Keep one switched on.")
+                notes.append(trn("{others} has the same internal name as this "
+                              "mod, and the game loads only one of them. Keep "
+                              "one switched on.",
+                              "{others} have the same internal name as this "
+                              "mod, and the game loads only one of them. Keep "
+                              "one switched on.", len(others), others=and_list(others)))
                 warn = True
             if not w["enabled"] and w["loaded"] and not w["error"]:
-                notes.append("Switched off. It was on the last time you played, "
-                             "and stays off from your next game.")
+                notes.append(tr("Switched off. It was on the last time you played, "
+                             "and stays off from your next game."))
             if not w["switchable"] and not w["error"]:
-                notes.append(f"Switch it on or off in {palworkshop.menu(server)}.")
+                notes.append(tr("Switch it on or off in {menu}.", menu=palworkshop.menu(server)))
             # Its paks clash like any other's; its scripts bind keys.
             for pak in w["paks"]:
                 more, wn, pr = safety_notes(pak, live, "pak")
@@ -1202,7 +1214,7 @@ class App:
                 self._order.append(("row", e["id"], self.rows[e["id"]]["frame"]))
 
         self.empty = tk.Frame(self.bodyf, bg=SURFACE)
-        self.empty_title = tk.Label(self.empty, text="Nothing here.", bg=SURFACE,
+        self.empty_title = tk.Label(self.empty, text=tr("Nothing here."), bg=SURFACE,
                                     fg=DIM, font=self.f_body)
         self.empty_title.pack()
         self.empty_hint = tk.Label(self.empty, text="", bg=SURFACE, fg=FAINT,
@@ -1245,51 +1257,57 @@ class App:
         if stray:
             name = Path(stray[0]).name
             self._banner(
-                f"Palworld's own game file {name} isn't where the game reads it, "
-                f"so Palworld won't start. It belongs in Pal\\Content\\Paks. "
-                f"This is not a mod; put it back and leave it there.",
-                "bad", [("Put it back", self.restore_base_archive)])
+                tr("Palworld's own game file {name} isn't where the game reads it, "
+                "so Palworld won't start. It belongs in Pal\\Content\\Paks. "
+                "This is not a mod; put it back and leave it there.", name=name),
+                "bad", [(tr("Put it back"), self.restore_base_archive)])
 
         # Repair's findings are technical (they name DLLs and folders); the
         # banner says what they mean, and Repair shows the specifics.
         if self._issues:
             if any("dwmapi.dll" in i for i in self._issues):
-                text = ("The wrong version of UE4SS is being loaded, so most mods "
-                        "won't work. Repair puts the right one back.")
+                text = (tr("The wrong version of UE4SS is being loaded, so most mods "
+                        "won't work. Repair puts the right one back."))
             else:
-                text = ("An older copy of UE4SS is left over in the game folder and "
-                        "can interfere with mods. Repair tidies it away.")
-            self._banner(text, "bad", [("Repair", self.repair)])
+                text = (tr("An older copy of UE4SS is left over in the game folder and "
+                        "can interfere with mods. Repair tidies it away."))
+            self._banner(text, "bad", [(tr("Repair"), self.repair)])
 
         # Repair's banner covers two copies in Win64, not one there and one
         # from the Steam Workshop: that one always gets its own.
         if ue["state"] != "ok" and not (ue["state"] == "conflict" and self._issues
                                         and not ue.get("twice")):
             more = len(ue["problems"]) - 1
-            text = ue["problems"][0] + (f"  (+{more} more)" if more > 0 else "")
+            text = ue["problems"][0] + (tr("  (+{more} more)", more=more) if more > 0 else "")
             kind = "bad" if ue["state"] in ("missing", "broken", "conflict") else "warn"
-            actions = [("Details", self._ue4ss_details)]
+            actions = [(tr("Details"), self._ue4ss_details)]
             # Missing, half-installed, or the flat build that current Palworld
             # mods don't load under: all fixed by fetching the right one --
             # unless UE4SS here comes, or needs to come, from the Workshop.
             workshop = ue["layout"] == "workshop" or ue.get("from_workshop")
             if (ue["state"] in ("missing", "broken") or ue["layout"] == "flat") \
                     and not workshop:
-                actions.insert(0, ("Install UE4SS", self.get_ue4ss))
+                actions.insert(0, (tr("Install UE4SS"), self.get_ue4ss))
             if ue["layout"] == "workshop" and ue["workshop"] == palworkshop.MODS_OFF:
-                actions.insert(0, ("Switch on", self.workshop_mods_on))
+                actions.insert(0, (tr("Switch on"), self.workshop_mods_on))
             self._banner(text, kind, actions)
 
         # PalSchema mods are inert without the framework they patch through.
         orphans = [s["name"] for s in data.get("palschema_mods", [])
                    if s["enabled"] and not s["framework"]]
         if orphans:
-            need = "needs" if len(orphans) == 1 else "need"
+            names = ", ".join(orphans[:3])
             self._banner(
-                f"{plural(len(orphans), 'mod')} here {need} PalSchema, which "
-                f"isn't installed: {', '.join(orphans[:3])}"
-                + (" and more." if len(orphans) > 3 else "."),
-                "bad", [("Install PalSchema", self.get_palschema)])
+                (trn("{n} mod here needs PalSchema, which isn't installed: "
+                     "{names} and more.",
+                     "{n} mods here need PalSchema, which isn't installed: "
+                     "{names} and more.", len(orphans), names=names)
+                 if len(orphans) > 3 else
+                 trn("{n} mod here needs PalSchema, which isn't installed: "
+                     "{names}.",
+                     "{n} mods here need PalSchema, which isn't installed: "
+                     "{names}.", len(orphans), names=names)),
+                "bad", [(tr("Install PalSchema"), self.get_palschema)])
 
         # Palworld's own switch for every mod, kept in its Mod Management.
         # With the Workshop's UE4SS, the banner above says it already.
@@ -1298,59 +1316,65 @@ class App:
                   if w["listed"] and not w["error"]]
         if listed and not wsd.get("global_on") and ue["layout"] != "workshop":
             self._banner(
-                f"Mods are switched off in {palworkshop.menu(wsd.get('server'))}, "
-                f"so these Steam Workshop mods won't load: {', '.join(listed[:3])}"
-                + (" and more." if len(listed) > 3 else "."),
-                "info", [("Switch on", self.workshop_mods_on)])
+                (tr("Mods are switched off in {menu}, so these Steam Workshop "
+                    "mods won't load: {names} and more.",
+                    menu=palworkshop.menu(wsd.get('server')), names=', '.join(listed[:3]))
+                 if len(listed) > 3 else
+                 tr("Mods are switched off in {menu}, so these Steam Workshop "
+                    "mods won't load: {names}.",
+                    menu=palworkshop.menu(wsd.get('server')), names=', '.join(listed[:3]))),
+                "info", [(tr("Switch on"), self.workshop_mods_on)])
         # A dedicated server is told where its Workshop mods are, by hand.
         if wsd.get("server") and wsd.get("active") and not wsd.get("root"):
-            text = ("This server's mod list names Steam Workshop mods, but "
+            text = (tr("This server's mod list names Steam Workshop mods, but "
                     "Mods\\PalModSettings.ini doesn't say which folder they're "
-                    "in (WorkshopRootDir), so none of them load."
+                    "in (WorkshopRootDir), so none of them load.")
                     if not wsd.get("root_set") else
-                    f"The Workshop folder this server's Mods\\PalModSettings.ini "
-                    f"names ({wsd['root_set']}) isn't there, so none of its "
-                    f"Steam Workshop mods load.")
-            self._banner(text, "bad", [("Choose folder…", self.workshop_folder)])
+                    tr("The Workshop folder this server's Mods\\PalModSettings.ini "
+                    "names ({root_set}) isn't there, so none of its "
+                    "Steam Workshop mods load.", root_set=wsd['root_set']))
+            self._banner(text, "bad", [(tr("Choose folder…"), self.workshop_folder)])
 
         patch = data["patch"]
         if patch["updated"]:
             n = len(patch["unverified"])
-            text = (f"Palworld updated to {patch['build']} since your mods last ran "
-                    f"(on {patch['last_run_build']}). ")
-            have = "hasn't" if n == 1 else "haven't"
-            text += (f"{plural(n, 'mod')} {have} loaded on this version yet. Play "
-                     f"once to check." if n else "Play once to check your mods still work.")
-            self._banner(text, "warn", [("Back up saves", self.open_backups),
-                                        ("Play", self.play)])
+            text = (tr("Palworld updated to {build} since your mods last ran "
+                    "(on {last_run_build}). ", build=patch['build'], last_run_build=patch['last_run_build']))
+            text += (trn("{n} mod hasn't loaded on this version yet. Play "
+                         "once to check.",
+                         "{n} mods haven't loaded on this version yet. Play "
+                         "once to check.", n)
+                     if n else tr("Play once to check your mods still work."))
+            self._banner(text, "warn", [(tr("Back up saves"), self.open_backups),
+                                        (tr("Play"), self.play)])
         elif patch["regressed"]:
             names = ", ".join(patch["regressed"])
-            self._banner(f"Stopped loading after the game updated: {names}. "
-                         f"Check its page for an update.", "bad",
-                         [("UE4SS log", self.open_log)])
+            self._banner(tr("Stopped loading after the game updated: {names}. "
+                         "Check its page for an update.", names=names), "bad",
+                         [(tr("UE4SS log"), self.open_log)])
 
         pairs = [c for c in data["conflicts"]["pairs"] if c["live"]]
         clashes = [c for c in data["keybinds"]["clashes"] if c["live"]]
         if pairs or clashes:
             bits = []
             if pairs:
-                bits.append(f"{plural(len(pairs), 'pair')} of mods "
-                            f"{'replaces' if len(pairs) == 1 else 'replace'} "
-                            f"the same game files")
+                bits.append(trn("{n} pair of mods replaces the same game files",
+                                "{n} pairs of mods replace the same game files",
+                                len(pairs)))
             if clashes:
-                bits.append(f"{plural(len(clashes), 'hotkey')} used by more than one mod "
-                            f"({', '.join(c['key'] for c in clashes[:3])})")
+                bits.append(tr("{hotkeys} used by more than one mod "
+                            "({join})", hotkeys=plural(len(clashes), 'hotkey'), join=', '.join(c['key'] for c in clashes[:3])))
             self._banner(" · ".join(bits) + ".", "warn",
-                         [("Review", self.open_conflicts)])
+                         [(tr("Review"), self.open_conflicts)])
 
     def _game_closed(self):
         """Palworld keeps its own mod settings while it runs."""
         if not palsafety.game_running(self._paths["game"]):
             return True
         messagebox.showinfo("EZ Pal Mod Manager",
-                            "Close Palworld first: it keeps its own Workshop mod "
+                            tr("Close Palworld first: it keeps its own Workshop mod "
                             "settings while it runs, and may save them over this "
-                            "change when it exits.")
+                            "change when it exits."))
         return False
 
     def workshop_mods_on(self):
@@ -1363,16 +1387,16 @@ class App:
             messagebox.showerror("EZ Pal Mod Manager", str(exc))
             return
         self.reload()
-        self.flash("Mods switched on in Palworld's Mod Management. They load "
-                   "the next time you play.")
+        self.flash(tr("Mods switched on in Palworld's Mod Management. They load "
+                   "the next time you play."))
 
     def workshop_folder(self):
         """Tell a dedicated server where its Workshop mods are."""
         if not self._paths or not self._game_closed():
             return
         folder = filedialog.askdirectory(
-            title="Choose the folder holding the Workshop mods "
-                  "(…\\workshop\\content\\1623730)")
+            title=tr("Choose the folder holding the Workshop mods "
+                  "(…\\workshop\\content\\1623730)"))
         if not folder:
             return
         try:
@@ -1381,8 +1405,8 @@ class App:
         except OSError:
             has = False
         if not has and not messagebox.askyesno(
-                "EZ Pal Mod Manager", "There are no Workshop mods in that folder: "
-                "none of its folders has an Info.json. Use it anyway?"):
+                "EZ Pal Mod Manager", tr("There are no Workshop mods in that folder: "
+                "none of its folders has an Info.json. Use it anyway?")):
             return
         try:
             palworkshop.set_root(self._paths["game"], folder)
@@ -1390,19 +1414,19 @@ class App:
             messagebox.showerror("EZ Pal Mod Manager", str(exc))
             return
         self.reload(full=True)
-        self.flash("Saved where this server's Workshop mods are. They load the "
-                   "next time it starts.")
+        self.flash(tr("Saved where this server's Workshop mods are. They load the "
+                   "next time it starts."))
 
     def _ue4ss_details(self):
         ue = self._data["ue4ss"]
         body = "\n\n".join(ue["problems"])
         if ue["state"] == "missing":
             b = self._paths["win64"].name       # WinGDK on Game Pass
-            body += ("\n\nUE4SS is a script loader that most Palworld mods need. "
+            body += (tr("\n\nUE4SS is a script loader that most Palworld mods need. "
                      "Get the experimental-palworld build of RE-UE4SS and extract it "
-                     f"into Pal\\Binaries\\{b}, so that the ue4ss folder and "
-                     f"dwmapi.dll sit next to Palworld-{b}-Shipping.exe. Then "
-                     "press Refresh.")
+                     "into Pal\\Binaries\\{b}, so that the ue4ss folder and "
+                     "dwmapi.dll sit next to Palworld-{b}-Shipping.exe. Then "
+                     "press Refresh.", b=b))
         messagebox.showinfo("UE4SS", body)
 
     def _matches(self, e, needle, tab):
@@ -1465,9 +1489,9 @@ class App:
 
         if not any(counts.values()):
             self.empty_hint.config(
-                text="No mods match that filter."
+                text=tr("No mods match that filter.")
                      if (needle or tab != "All") else
-                     "Install one with the button at the top right.")
+                     tr("Install one with the button at the top right."))
             if not self.empty.winfo_manager():
                 self.empty.pack(fill="x", pady=40)
         elif self.empty.winfo_manager():
@@ -1475,21 +1499,21 @@ class App:
         self._recount()
 
     # Group keys stay as they are internally; these are what people read.
-    GROUP_TITLES = {"UE4SS mods": "Script mods (UE4SS)", "Pak mods": "Pak mods",
-                    "PalSchema mods": "PalSchema mods",
-                    "Workshop mods": "Steam Workshop mods"}
+    GROUP_TITLES = {"UE4SS mods": N_("Script mods (UE4SS)"), "Pak mods": N_("Pak mods"),
+                    "PalSchema mods": N_("PalSchema mods"),
+                    "Workshop mods": N_("Steam Workshop mods")}
 
     def _header(self, title, group):
         h = tk.Frame(self.bodyf, bg=SURFACE)
         h.pack(fill="x", padx=22, pady=(14, 4))
-        tk.Label(h, text=self.GROUP_TITLES.get(title, title), bg=SURFACE, fg=TEXT,
+        tk.Label(h, text=tr(self.GROUP_TITLES.get(title, title)), bg=SURFACE, fg=TEXT,
                  font=self.f_head).pack(side="left")
         count = tk.Label(h, text="  " + str(len(group)), bg=SURFACE, fg=FAINT,
                          font=self.f_small)
         count.pack(side="left", pady=(3, 0))
         # Bulk actions apply to what is currently on screen, which is what
         # makes them safe to use together with the Problems filter.
-        for text, val in (("All off", False), ("All on", True)):
+        for text, val in ((tr("All off"), False), (tr("All on"), True)):
             button(h, text, lambda g=title, v=val: self._bulk_visible(g, v),
                    "ghost", self.f_small, (8, 2)).pack(side="right", padx=2)
         return {"frame": h, "count": count}
@@ -1554,12 +1578,14 @@ class App:
         menu_btn.pack(side="right", padx=(6, 0))
         cfg_btn = None
         if e["configs"]:
-            cfg_btn = button(inner, "Configure",
+            cfg_btn = button(inner, tr("Configure"),
                              lambda ev=e: ConfigWindow(self, ev["name"], ev["configs"]),
                              "ghost", self.f_small, (8, 2), icon_name="sliders")
             cfg_btn.pack(side="right", padx=(10, 0))
 
-        state = e["state"][:1].upper() + e["state"][1:]
+        # States are English ids (STATE_ICONS, filters); only the label is translated.
+        state = tr(e["state"])
+        state = state[:1].upper() + state[1:]
         name = self.STATE_ICONS.get(e["state"])
         state_img = icon(name, e["colour"], 16) if name else ""
         state_lbl = tk.Label(inner, text=(" " + state) if name else state, bg=base,
@@ -1587,7 +1613,7 @@ class App:
             link.bind("<Leave>", lambda _e, w=link: w.config(fg=DIM))
             meta_bits.append(link)
         elif e["mine"]:
-            meta_bits.append(tk.Label(meta_line, text="Your mod", bg=base, fg=DIM,
+            meta_bits.append(tk.Label(meta_line, text=tr("Your mod"), bg=base, fg=DIM,
                                       font=self.f_small))
         version = (self._data["registry"].get(e["name"], {}).get("version")
                    or (e["extra"] if e["group"] in ("UE4SS mods", "Workshop mods")
@@ -1676,32 +1702,32 @@ class App:
                     bd=0, font=self.f_small)
         target = e["path"] or e["pak_path"]
         if target:
-            m.add_command(label="Open folder",
+            m.add_command(label=tr("Open folder"),
                           command=lambda: open_in_explorer(target))
         if e["url"]:
-            m.add_command(label="Open Workshop page" if e["group"] == "Workshop mods"
-                          else "Open mod page",
+            m.add_command(label=tr("Open Workshop page") if e["group"] == "Workshop mods"
+                          else tr("Open mod page"),
                           command=lambda: open_link(e["url"]))
         if e["configs"]:
-            m.add_command(label="Configure…",
+            m.add_command(label=tr("Configure…"),
                           command=lambda: ConfigWindow(self, e["name"], e["configs"]))
-        m.add_command(label="Mod info…", command=lambda: self.open_info(e))
+        m.add_command(label=tr("Mod info…"), command=lambda: self.open_info(e))
         keys = (self._data["keybinds"]["keys"].get(e["name"])
                 if e["group"] in ("UE4SS mods", "Workshop mods") else None)
         if keys:
-            m.add_command(label="Hotkeys: " + ", ".join(keys[:6])
+            m.add_command(label=tr("Hotkeys: {keys}", keys=", ".join(keys[:6]))
                           + ("…" if len(keys) > 6 else ""), state="disabled")
         if e["group"] == "Pak mods" and e["where"] == "LogicMods":
-            m.add_command(label="Load order…", command=self.open_load_order)
+            m.add_command(label=tr("Load order…"), command=self.open_load_order)
         if e["mine"] and e["path"]:
             m.add_separator()
-            m.add_command(label="Package for sharing…",
+            m.add_command(label=tr("Package for sharing…"),
                           command=lambda: self.package_mod(e))
         # Steam and the game own a Workshop mod's files: unsubscribing on its
         # page is how it goes.
         if e["group"] != "Workshop mods":
             m.add_separator()
-            m.add_command(label="Uninstall…", command=lambda: self.uninstall(e))
+            m.add_command(label=tr("Uninstall…"), command=lambda: self.uninstall(e))
         try:
             if event is not None:
                 m.tk_popup(event.x_root, event.y_root)
@@ -1713,55 +1739,55 @@ class App:
     def more_menu(self):
         """Everyday things at the top level; specialist tools one level down."""
         m = dark_menu(self.root, self.f_small)
-        m.add_command(label="Refresh   F5", command=lambda: self.reload(full=True))
+        m.add_command(label=tr("Refresh   F5"), command=lambda: self.reload(full=True))
         m.add_separator()
         if self._data:
             profiles = dark_menu(m, self.f_small)
             self._fill_profile_menu(profiles)
-            m.add_cascade(label="Profiles", menu=profiles)
-            m.add_command(label="Save backups…", command=self.open_backups)
+            m.add_cascade(label=tr("Profiles"), menu=profiles)
+            m.add_command(label=tr("Save backups…"), command=self.open_backups)
             share = dark_menu(m, self.f_small)
-            share.add_command(label="Copy my modlist as text",
+            share.add_command(label=tr("Copy my modlist as text"),
                               command=lambda: palwindows.copy_modlist(self))
-            share.add_command(label="Export modlist file…",
+            share.add_command(label=tr("Export modlist file…"),
                               command=lambda: palwindows.export_modlist(self))
             share.add_separator()
-            share.add_command(label="Compare with a friend's modlist…",
+            share.add_command(label=tr("Compare with a friend's modlist…"),
                               command=lambda: palwindows.compare_modlist(self))
-            m.add_cascade(label="Share modlist", menu=share)
+            m.add_cascade(label=tr("Share modlist"), menu=share)
             m.add_separator()
 
             tools = dark_menu(m, self.f_small)
-            tools.add_command(label="Conflicts & hotkeys…", command=self.open_conflicts)
-            tools.add_command(label="UE4SS log…", command=self.open_log)
-            tools.add_command(label="Blueprint load order…", command=self.open_load_order)
-            tools.add_command(label="Clean up leftovers…",
+            tools.add_command(label=tr("Conflicts & hotkeys…"), command=self.open_conflicts)
+            tools.add_command(label=tr("UE4SS log…"), command=self.open_log)
+            tools.add_command(label=tr("Blueprint load order…"), command=self.open_load_order)
+            tools.add_command(label=tr("Clean up leftovers…"),
                               command=lambda: palwindows.CleanupWindow(self))
-            tools.add_command(label="Check UE4SS install…", command=self.repair)
+            tools.add_command(label=tr("Check UE4SS install…"), command=self.repair)
             tools.add_separator()
-            tools.add_command(label="Install or update UE4SS…",
+            tools.add_command(label=tr("Install or update UE4SS…"),
                               command=self.get_ue4ss)
-            tools.add_command(label="Install or update PalSchema…",
+            tools.add_command(label=tr("Install or update PalSchema…"),
                               command=self.get_palschema)
             tools.add_separator()
-            tools.add_command(label="New mod of your own…", command=self.new_mod)
-            m.add_cascade(label="Tools", menu=tools)
+            tools.add_command(label=tr("New mod of your own…"), command=self.new_mod)
+            m.add_cascade(label=tr("Tools"), menu=tools)
 
             folders = dark_menu(m, self.f_small)
             paths = self._paths
             for label, path in (
-                ("Script mods (UE4SS)", paths["ue4ss_mods"]),
-                ("Pak mods (~mods)", paths["paks"] / "~mods"),
-                ("Blueprint mods (LogicMods)", paths["paks"] / "LogicMods"),
-                ("Steam Workshop mods", (paths.get("workshop") or {}).get("root")),
-                ("Save games", palsafety.save_dir(paths["game"])),
-                ("Game folder", paths["game"]),
-                ("App data", palpaths.data_dir()),
+                (tr("Script mods (UE4SS)"), paths["ue4ss_mods"]),
+                (tr("Pak mods (~mods)"), paths["paks"] / "~mods"),
+                (tr("Blueprint mods (LogicMods)"), paths["paks"] / "LogicMods"),
+                (tr("Steam Workshop mods"), (paths.get("workshop") or {}).get("root")),
+                (tr("Save games"), palsafety.save_dir(paths["game"])),
+                (tr("Game folder"), paths["game"]),
+                (tr("App data"), palpaths.data_dir()),
             ):
                 folders.add_command(label=label,
                                     state="normal" if path and Path(path).exists() else "disabled",
                                     command=lambda pp=path: open_in_explorer(pp))
-            m.add_cascade(label="Open folder", menu=folders)
+            m.add_cascade(label=tr("Open folder"), menu=folders)
 
         installs = dark_menu(m, self.f_small)
         current = str(palpaths.game() or "").lower()
@@ -1770,11 +1796,84 @@ class App:
             installs.add_command(label=f"{mark}{inst['label']}   {inst['path']}",
                                  command=lambda pp=inst["path"]: self.switch_install(pp))
         installs.add_separator()
-        installs.add_command(label="Add another install…",
+        installs.add_command(label=tr("Add another install…"),
                              command=lambda: SetupWindow(self))
-        m.add_cascade(label="Switch install", menu=installs)
+        m.add_cascade(label=tr("Switch install"), menu=installs)
+        m.add_cascade(label=self._language_label(), menu=self._language_menu(m))
         m.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
         m.grab_release()
+
+    # ------------------------------------------------------------ language
+    @staticmethod
+    def _language_label():
+        # Keep the English word beside a translation, so someone who picked
+        # a language they can't read can still find the way back.
+        label = tr("Language")
+        return label if label == "Language" else f"{label} (Language)"
+
+    def _language_menu(self, parent):
+        langs = dark_menu(parent, self.f_small)
+        current = pallang.chosen()
+        names = pallang.available()
+        for code in sorted(names, key=lambda c: (c != pallang.ENGLISH, names[c].lower())):
+            mark = "✓  " if code == current else "     "
+            langs.add_command(label=f"{mark}{names[code]}",
+                              command=lambda c=code: self.set_language(c))
+        langs.add_separator()
+        langs.add_command(label=tr("Add or edit a translation…"),
+                          command=self.open_language_folder)
+        for problem in pallang.problems():
+            langs.add_command(label=tr("Couldn't read {problem}", problem=problem),
+                              state="disabled")
+        return langs
+
+    def set_language(self, code):
+        if code == pallang.chosen():
+            return
+        palpaths.save_settings({"language": code})
+        name = pallang.available().get(code, code)
+        if self._pending():
+            messagebox.showinfo("EZ Pal Mod Manager",
+                                tr("{language} is used the next time you open the app.",
+                                   language=name))
+            return
+        if messagebox.askyesno("EZ Pal Mod Manager",
+                               tr("Restart the app now to switch to {language}?",
+                                  language=name)):
+            self.restart()
+
+    def restart(self):
+        """Start a fresh copy of the app and close this one."""
+        if getattr(sys, "frozen", False):
+            args = [sys.executable] + sys.argv[1:]
+        else:
+            args = [sys.executable, os.path.abspath(sys.argv[0])] + sys.argv[1:]
+        # A one-file build must not hand its unpack folder to the new copy:
+        # this one deletes it on exit.
+        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+        try:
+            subprocess.Popen(args, env=env, close_fds=True)
+        except OSError as exc:
+            messagebox.showerror("EZ Pal Mod Manager", str(exc))
+            return
+        self.root.destroy()
+
+    def open_language_folder(self):
+        """Open the folder language files go in, with a fresh template."""
+        folder = pallang.user_dir()
+        try:
+            pallang.write_template(folder)
+        except OSError as exc:
+            messagebox.showerror("EZ Pal Mod Manager", str(exc))
+            return
+        open_in_explorer(folder / pallang.TEMPLATE_NAME)
+        messagebox.showinfo(
+            "EZ Pal Mod Manager",
+            tr("To translate the app, copy {template}, rename the copy to your "
+               "language code (for example zh.json or ko.json), and translate "
+               "the text in it. Keep anything in {{curly braces}} as it is.\n\n"
+               "Then pick your language from this menu.",
+               template=pallang.TEMPLATE_NAME))
 
     def open_log(self):
         palwindows.LogWindow(self)
@@ -1794,24 +1893,24 @@ class App:
             os.startfile(str(log))
         else:
             messagebox.showinfo("EZ Pal Mod Manager",
-                                "No UE4SS.log yet. Play once to create it.")
+                                tr("No UE4SS.log yet. Play once to create it."))
 
     def _fill_profile_menu(self, m):
         names = palregistry.profile_names()
         for n in names:
             pr = palregistry.load_profile(n)
-            m.add_command(label=f"Load  {n}  ({len(pr['enabled'])} on)",
+            m.add_command(label=tr("Load  {n_}  ({count} on)", n_=n, count=len(pr['enabled'])),
                           command=lambda x=n: self.load_profile(x))
         if names:
             m.add_separator()
         else:
-            m.add_command(label="No profiles saved yet", state="disabled")
-        m.add_command(label="Save current set as…", command=self.save_profile)
+            m.add_command(label=tr("No profiles saved yet"), state="disabled")
+        m.add_command(label=tr("Save current set as…"), command=self.save_profile)
         if names:
             delete = dark_menu(m, self.f_small)
             for n in names:
                 delete.add_command(label=n, command=lambda x=n: self.delete_profile(x))
-            m.add_cascade(label="Delete", menu=delete)
+            m.add_cascade(label=tr("Delete"), menu=delete)
 
     def profile_menu(self):
         m = dark_menu(self.root, self.f_small)
@@ -1837,19 +1936,18 @@ class App:
         problems = sum(1 for e in self._entries_cache if e["health"] == "problem")
         pend = self._pending()
         lbl, _line = self._tab_btns["Problems"]
-        lbl.config(text=f"Problems  {problems}" if problems else "Problems")
+        lbl.config(text=tr("Problems  {problems}", problems=problems) if problems else tr("Problems"))
         if pend:
-            msg = (f"{plural(len(pend), 'change')} not applied. "
-                   f"{'It takes' if len(pend) == 1 else 'They take'} effect the "
-                   f"next time you play.")
+            msg = trn("{n} change not applied. It takes effect the next time you play.",
+                      "{n} changes not applied. They take effect the next time you play.",
+                      len(pend))
             fg = TEXT
             self.apply_btn.pack(side="right")
             self.revert_btn.pack(side="right", padx=8)
         else:
-            msg = f"{plural(total, 'mod')}, {on} on"
+            msg = tr("{mods}, {on} on", mods=plural(total, 'mod'), on=on)
             if problems:
-                need = "needs" if problems == 1 else "need"
-                msg += f", {problems} {need} attention"
+                msg += trn(", {n} needs attention", ", {n} need attention", problems)
             fg = DIM
             self.apply_btn.pack_forget()
             self.revert_btn.pack_forget()
@@ -1892,16 +1990,17 @@ class App:
         self.reload()
         if failed:
             messagebox.showerror("EZ Pal Mod Manager",
-                                 "Some changes could not be made:\n\n"
+                                 tr("Some changes could not be made:\n\n")
                                  + "\n".join(failed))
         elif self._running:
-            self.flash(f"Applied {plural(len(changes), 'change')}. Palworld is running, "
-                       f"so {'it takes' if len(changes) == 1 else 'they take'} effect "
-                       f"the next time it starts.")
+            self.flash(trn("Applied {n} change. Palworld is running, so it takes "
+                           "effect the next time it starts.",
+                           "Applied {n} changes. Palworld is running, so they take "
+                           "effect the next time it starts.", len(changes)))
         else:
-            self.flash(f"Applied {plural(len(changes), 'change')}. "
-                       f"{'It takes' if len(changes) == 1 else 'They take'} effect "
-                       f"the next time you play.")
+            self.flash(trn("Applied {n} change. It takes effect the next time you play.",
+                           "Applied {n} changes. They take effect the next time you play.",
+                           len(changes)))
 
     def play(self):
         """Start the game with a safety net, then report back when it closes."""
@@ -1911,14 +2010,14 @@ class App:
         pend = self._pending()
         if pend:
             ans = messagebox.askyesnocancel(
-                "EZ Pal Mod Manager", f"Apply your {plural(len(pend), 'change')} "
-                                   f"before starting?")
+                "EZ Pal Mod Manager", tr("Apply your {changes} "
+                                   "before starting?", changes=plural(len(pend), 'change')))
             if ans is None:
                 return
             if ans:
                 self.apply()
         if palsafety.game_running(game):
-            self.flash("Palworld is already running. Results appear when it closes.")
+            self.flash(tr("Palworld is already running. Results appear when it closes."))
             self._watch(game, launched=True)
             return
 
@@ -1927,12 +2026,12 @@ class App:
                 and palsafety.needs_auto_backup(game, self._data)):
             try:
                 meta = palsafety.backup_saves(game, "auto", self._data)
-                self.flash(f"Backed up your saves ({meta['files']} files) "
-                           f"before this new mod setup")
+                self.flash(tr("Backed up your saves ({files} files) "
+                           "before this new mod setup", files=meta['files']))
             except OSError as exc:
                 if not messagebox.askyesno(
-                        "EZ Pal Mod Manager", f"Couldn't back up your saves:\n\n"
-                                           f"{exc}\n\nStart anyway?"):
+                        "EZ Pal Mod Manager", tr("Couldn't back up your saves:\n\n"
+                                           "{exc}\n\nStart anyway?", exc=exc)):
                     return
         try:
             how = palsafety.launch(game)
@@ -1941,17 +2040,17 @@ class App:
             self._watch(game, launched=True)
             return
         self._watch(game, launched=True)
-        self.play_btn.config(text=" Starting…")
-        self.status.config(text=f"Starting via {how}…", fg=DIM)
+        self.play_btn.config(text=tr(" Starting…"))
+        self.status.config(text=tr("Starting via {how}…", how=how), fg=DIM)
         # If the launch never happens (cancelled in Steam), don't stay stuck.
         self.root.after(120000, self._launch_timeout)
 
     def _launch_timeout(self):
-        if not self._running and self.play_btn.cget("text").strip() == "Starting…":
+        if not self._running and self.play_btn.cget("text") == tr(" Starting…"):
             self._launched_by_us = False
             server = self._data and self._data["install"]["kind"] == "server"
-            self.play_btn.config(text=" Start server" if server else " Play")
-            self.status.config(text="Palworld didn't start.", fg=DIM)
+            self.play_btn.config(text=tr(" Start server") if server else tr(" Play"))
+            self.status.config(text=tr("Palworld didn't start."), fg=DIM)
 
     def _watch(self, game, launched):
         self._watch_game = game
@@ -1983,10 +2082,10 @@ class App:
                 if kind == "started":
                     self._running = True
                     self._session_start = when
-                    self.play_btn.config(text=" Running", state="disabled",
+                    self.play_btn.config(text=tr(" Running"), state="disabled",
                                          cursor="arrow")
-                    self.status.config(text="Palworld is running. Changes you apply "
-                                            "now take effect next launch.", fg=DIM)
+                    self.status.config(text=tr("Palworld is running. Changes you apply "
+                                            "now take effect next launch."), fg=DIM)
                 elif kind == "stopped" and self._running:
                     self._running = False
                     self._session_ended(when)
@@ -1996,7 +2095,7 @@ class App:
 
     def _session_ended(self, when):
         server = self._data and self._data["install"]["kind"] == "server"
-        self.play_btn.config(text=" Start server" if server else " Play",
+        self.play_btn.config(text=tr(" Start server") if server else tr(" Play"),
                              state="normal", cursor="hand2")
         minutes = (round((when - self._session_start) / 60)
                    if self._session_start else None)
@@ -2012,9 +2111,9 @@ class App:
         if launched:
             palwindows.SessionWindow(self, minutes)
         else:
-            need = "needs" if problems == 1 else "need"
-            self.flash("Palworld closed. Mod status refreshed"
-                       + (f", {problems} {need} attention" if problems else ""))
+            self.flash(tr("Palworld closed. Mod status refreshed")
+                       + (trn(", {n} needs attention", ", {n} need attention", problems)
+                          if problems else ""))
 
     def revert(self):
         for mid, r in self.rows.items():
@@ -2024,12 +2123,12 @@ class App:
     def install_dialog(self):
         last = palpaths.load_settings().get("last_install_dir")
         picked = filedialog.askopenfilenames(
-            title="Choose mod archives (you can pick several)",
+            title=tr("Choose mod archives (you can pick several)"),
             initialdir=last or str(Path.home() / "Downloads"),
-            filetypes=[("Mod archives", "*.zip *.7z *.rar *.pak"),
-                       ("Zip archive", "*.zip"), ("7-Zip archive", "*.7z"),
-                       ("RAR archive", "*.rar"), ("Pak file", "*.pak"),
-                       ("All files", "*.*")])
+            filetypes=[(tr("Mod archives"), "*.zip *.7z *.rar *.pak"),
+                       (tr("Zip archive"), "*.zip"), (tr("7-Zip archive"), "*.7z"),
+                       (tr("RAR archive"), "*.rar"), (tr("Pak file"), "*.pak"),
+                       (tr("All files"), "*.*")])
         if not picked:
             return
         palpaths.save_settings({"last_install_dir": str(Path(picked[0]).parent)})
@@ -2061,9 +2160,9 @@ class App:
 
     def new_mod(self):
         name = simpledialog.askstring(
-            "New mod", "Name for your mod:\n\n"
+            tr("New mod"), tr("Name for your mod:\n\n"
             "A working UE4SS Lua mod is created, switched on, and "
-            "ready to edit.", parent=self.root)
+            "ready to edit."), parent=self.root)
         if not name:
             return
         try:
@@ -2072,9 +2171,9 @@ class App:
             messagebox.showerror("EZ Pal Mod Manager", str(exc))
             return
         self.reload(full=True)
-        self.flash(f"Created {dest.name}")
+        self.flash(tr("Created {name}", name=dest.name))
         if messagebox.askyesno("EZ Pal Mod Manager",
-                               f"Created {dest}\n\nOpen the folder?"):
+                               tr("Created {dest}\n\nOpen the folder?", dest=dest)):
             open_in_explorer(dest)
 
     def package_mod(self, e):
@@ -2085,17 +2184,17 @@ class App:
             return
         if messagebox.askyesno(
                 "EZ Pal Mod Manager",
-                f"Packaged as {out.name}\n\nIt extracts straight into a "
-                f"Palworld folder, the same way Nexus mods do.\n\nShow it?"):
+                tr("Packaged as {name}\n\nIt extracts straight into a "
+                "Palworld folder, the same way Nexus mods do.\n\nShow it?", name=out.name)):
             open_in_explorer(out)
 
     def uninstall(self, e):
         kind, name = palregistry.split_id(e["id"])
         rec = palregistry.receipt(kind, name)
-        detail = (f"{plural(len(rec['files']), 'tracked file')} will be deleted."
+        detail = (tr("{tracked_files} will be deleted.", tracked_files=plural(len(rec['files']), 'tracked file'))
                   if rec else
-                  "This mod was not installed by the app, so its whole folder "
-                  "or .pak will be deleted.")
+                  tr("This mod was not installed by the app, so its whole folder "
+                  "or .pak will be deleted."))
         # Pictures, like the page link, belong to every mod of this name and
         # stay while another is installed: the other half of a hybrid mod, or
         # the same mod in another install.
@@ -2105,11 +2204,11 @@ class App:
         shared = bool(twins) or any(r != here for r in palregistry.receipts_for(name))
         what = f"{name} ({palmods.KIND_LABELS[kind]})" if twins else name
         if not messagebox.askyesno(
-                "Uninstall",
-                f"Remove {what}?\n\n{detail}"
-                + ("\n\nIts pictures go to the Recycle Bin."
+                tr("Uninstall"),
+                tr("Remove {what}?\n\n{detail}", what=what, detail=detail)
+                + (tr("\n\nIts pictures go to the Recycle Bin.")
                    if e.get("cover") and not shared else "")
-                + "\n\nThis cannot be undone."):
+                + tr("\n\nThis cannot be undone.")):
             return
         try:
             removed, notes = palinstall.uninstall(
@@ -2118,21 +2217,21 @@ class App:
             messagebox.showerror("EZ Pal Mod Manager", str(exc))
             return
         self.reload(full=True)
-        self.flash(f"Removed {e['name']} ({plural(len(removed), 'file')})")
+        self.flash(tr("Removed {name} ({files})", name=e['name'], files=plural(len(removed), 'file')))
         if notes:
             messagebox.showinfo("EZ Pal Mod Manager", "\n".join(notes))
 
     def save_profile(self):
         name = simpledialog.askstring(
-            "Save profile", "Name this set of mods:\n\n"
+            tr("Save profile"), tr("Name this set of mods:\n\n"
             "Profiles remember which mods are on, so you can switch between "
-            "(say) a modded solo save and a clean one for multiplayer.",
+            "(say) a modded solo save and a clean one for multiplayer."),
             parent=self.root)
         if not name:
             return
         on = [e["id"] for e in self._entries_cache if e["on"]]
         palregistry.save_profile(name, on, [e["id"] for e in self._entries_cache])
-        self.flash(f"Saved profile '{name}' ({len(on)} mods on)")
+        self.flash(tr("Saved profile '{name}' ({count} mods on)", name=name, count=len(on)))
 
     def load_profile(self, name):
         pr = palregistry.load_profile(name)
@@ -2151,16 +2250,17 @@ class App:
                    | {e["name"] for e in self._entries_cache})
         missing = sorted(set(pr["known"]) - present)
         self._recount()
-        msg = (f"Profile '{name}': {plural(staged, 'change')} ready. Press Apply "
-               f"changes to use {'it' if staged == 1 else 'them'}.")
+        msg = trn("Profile '{name}': {n} change ready. Press Apply changes to use it.",
+                  "Profile '{name}': {n} changes ready. Press Apply changes to use them.",
+                  staged, name=name)
         if missing:
-            msg += f" ({plural(len(missing), 'mod')} from it no longer installed.)"
+            msg += tr(" ({mods} from it no longer installed.)", mods=plural(len(missing), 'mod'))
         self.status.config(text=msg, fg=PEND)
 
     def delete_profile(self, name):
-        if messagebox.askyesno("EZ Pal Mod Manager", f"Delete profile '{name}'?"):
+        if messagebox.askyesno("EZ Pal Mod Manager", tr("Delete profile '{name}'?", name=name)):
             palregistry.delete_profile(name)
-            self.flash(f"Deleted profile '{name}'")
+            self.flash(tr("Deleted profile '{name}'", name=name))
 
     def get_ue4ss(self):
         palwindows.GetWindow(self, "ue4ss")
@@ -2171,35 +2271,35 @@ class App:
     def restore_base_archive(self):
         if palsafety.game_running(self._paths["game"]):
             messagebox.showinfo("EZ Pal Mod Manager",
-                                "Close Palworld first. Its files are in use "
-                                "while it runs.")
+                                tr("Close Palworld first. Its files are in use "
+                                "while it runs."))
             return
         try:
             lines = palmods.restore_base_archive(self._paths)
         except OSError as exc:
             messagebox.showerror("EZ Pal Mod Manager",
-                                 f"Couldn't move the file back: {exc}\n\n"
+                                 tr("Couldn't move the file back: {exc}\n\n"
                                  "Move it into Pal\\Content\\Paks by hand, or "
-                                 "repair Palworld from the Xbox app.")
+                                 "repair Palworld from the Xbox app.", exc=exc))
             return
         self.reload(full=True)
         messagebox.showinfo("EZ Pal Mod Manager",
-                            "\n".join(lines) or "Nothing to put back.")
+                            "\n".join(lines) or tr("Nothing to put back."))
 
     def repair(self):
         issues, _ = palmods.doctor(False)
         if not issues:
-            messagebox.showinfo("EZ Pal Mod Manager", "No UE4SS conflict detected.")
+            messagebox.showinfo("EZ Pal Mod Manager", tr("No UE4SS conflict detected."))
             self._issues = []
             self.render()
             return
         if messagebox.askyesno("EZ Pal Mod Manager",
-                               "Issues found:\n\n  " + "\n  ".join(issues) +
-                               "\n\nRepair them now?"):
+                               tr("Issues found:\n\n  ") + "\n  ".join(issues) +
+                               tr("\n\nRepair them now?")):
             _, actions = palmods.doctor(True)
             self.reload(full=True)
             messagebox.showinfo("EZ Pal Mod Manager",
-                                "\n".join(actions) or "Nothing to do.")
+                                "\n".join(actions) or tr("Nothing to do."))
 
 
 def _icon_path():
@@ -2284,14 +2384,14 @@ def log_error(details):
 def _message_box(details, log):
     """Windows' own dialog, for when Tk itself is what failed. Ctrl+C in it
     copies everything it says."""
-    head = "Something went wrong." + (" Details were saved to error.log."
+    head = tr("Something went wrong.") + (tr(" Details were saved to error.log.")
                                       if log else "")
     tail = "\n".join(details.strip().splitlines()[-12:])
     try:
         import ctypes
         MB_ICONERROR, MB_SETFOREGROUND, MB_TOPMOST = 0x10, 0x10000, 0x40000
         ctypes.windll.user32.MessageBoxW(
-            None, f"{head}\n\nPress Ctrl+C to copy this message.\n\n{tail}",
+            None, tr("{head}\n\nPress Ctrl+C to copy this message.\n\n{tail}", head=head, tail=tail),
             "EZ Pal Mod Manager", MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST)
     except (ImportError, AttributeError, OSError):
         pass
@@ -2310,22 +2410,22 @@ class ErrorDialog(tk.Toplevel):
 
         body = tk.Frame(self, bg=BG)
         body.pack(fill="x", padx=22, pady=(18, 14))
-        tk.Label(body, text="Something went wrong", bg=BG, fg=TEXT,
+        tk.Label(body, text=tr("Something went wrong"), bg=BG, fg=TEXT,
                  font=(TITLE_FONT, 14), anchor="w").pack(fill="x")
-        tk.Label(body, text="Details were saved to error.log." if log else
-                 "The details couldn't be saved, so copy them before you close "
-                 "this.", bg=BG, fg=DIM, font=(BODY_FONT, 10), anchor="w",
+        tk.Label(body, text=tr("Details were saved to error.log.") if log else
+                 tr("The details couldn't be saved, so copy them before you close "
+                 "this."), bg=BG, fg=DIM, font=(BODY_FONT, 10), anchor="w",
                  justify="left", wraplength=400).pack(fill="x", pady=(4, 0))
 
         foot = tk.Frame(self, bg=BG)
         foot.pack(fill="x", padx=22, pady=(0, 18))
-        self.copy_btn = button(foot, "Copy details", self.copy, "primary",
+        self.copy_btn = button(foot, tr("Copy details"), self.copy, "primary",
                                (STRONG_FONT, 10), (16, 6))
         self.copy_btn.pack(side="right")
         if log:
-            button(foot, "Show error.log", lambda: open_in_explorer(log),
+            button(foot, tr("Show error.log"), lambda: open_in_explorer(log),
                    "quiet", (BODY_FONT, 9), (12, 6)).pack(side="right", padx=8)
-        button(foot, "Close", self.destroy, "ghost",
+        button(foot, tr("Close"), self.destroy, "ghost",
                (BODY_FONT, 9)).pack(side="right")
         self.bind("<Escape>", lambda _e: self.destroy())
         self.after(10, lambda: dark_titlebar(self))
@@ -2339,7 +2439,7 @@ class ErrorDialog(tk.Toplevel):
     def copy(self):
         self.clipboard_clear()
         self.clipboard_append(self.details)
-        self.copy_btn.config(text="Copied")
+        self.copy_btn.config(text=tr("Copied"))
 
     def destroy(self):
         prior = getattr(self, "_prior_grab", None)

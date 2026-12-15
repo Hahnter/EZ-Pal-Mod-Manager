@@ -15,6 +15,7 @@ from pathlib import Path
 from tkinter import messagebox
 
 import palicons
+from pallang import tr
 from paltext import plural  # noqa: F401  (re-exported for the windows)
 
 # ---------------------------------------------------------------- palette
@@ -55,8 +56,8 @@ def open_link(url):
     safe = palregistry.web_link(url)
     if not safe:
         messagebox.showwarning("EZ Pal Mod Manager",
-                               "That link isn't a web address, so it wasn't "
-                               "opened.")
+                               tr("That link isn't a web address, so it wasn't "
+                               "opened."))
         return False
     webbrowser.open(safe)
     return True
@@ -359,9 +360,9 @@ def friendly_time(iso):
         return iso or ""
     days = (datetime.now().date() - t.date()).days
     if days == 0:
-        return f"Today {t:%H:%M}"
+        return tr("Today {t:%H:%M}", t=t)
     if days == 1:
-        return f"Yesterday {t:%H:%M}"
+        return tr("Yesterday {t:%H:%M}", t=t)
     return f"{t:%d %b %Y, %H:%M}"
 
 

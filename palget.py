@@ -24,7 +24,8 @@ from urllib.parse import urlsplit
 import palinstall
 import palmods
 import palpaths
-from paltext import plural
+from paltext import and_list, plural
+from pallang import tr, trn
 
 # Palworld needs Okaetsu's fork. The official RE-UE4SS 3.0.1 installs flat
 # into Win64 and current Palworld mods do not load under it.
@@ -88,8 +89,8 @@ def _remember(repo, releases):
 def _open(url):
     """One request, with our name on it. Separated so tests can replace it."""
     if os.environ.get("PMM_NO_NETWORK") == "1":
-        raise GetError("This copy is set not to use the network "
-                       "(PMM_NO_NETWORK=1).")
+        raise GetError(tr("This copy is set not to use the network "
+                       "(PMM_NO_NETWORK=1)."))
     check_url(url)
     req = urllib.request.Request(url, headers={
         "User-Agent": AGENT,
@@ -118,10 +119,10 @@ def check_url(url):
     try:
         parts = urlsplit(url)
     except ValueError as exc:
-        raise GetError("That download address isn't valid.") from exc
+        raise GetError(tr("That download address isn't valid.")) from exc
     if parts.scheme != "https" or (parts.hostname or "").lower() not in ALLOWED_HOSTS:
-        raise GetError(f"Refused to download from {parts.hostname or url}: "
-                       "only GitHub is allowed.")
+        raise GetError(tr("Refused to download from {value}: "
+                       "only GitHub is allowed.", value=parts.hostname or url))
     return url
 
 
@@ -140,17 +141,17 @@ def releases(repo, refresh=False):
             stale = _cached(repo, 60 * 24 * 30)
             if stale:
                 return stale
-            raise GetError("GitHub is rate-limiting this connection. "
+            raise GetError(tr("GitHub is rate-limiting this connection. "
                            "Try again in an hour, or download it yourself "
-                           f"from github.com/{repo}/releases.") from exc
-        raise GetError(f"GitHub returned {exc.code} for {repo}.") from exc
+                           "from github.com/{repo}/releases.", repo=repo)) from exc
+        raise GetError(tr("GitHub returned {code} for {repo}.", code=exc.code, repo=repo)) from exc
     except urllib.error.URLError as exc:
         stale = _cached(repo, 60 * 24 * 30)
         if stale:
             return stale
-        raise GetError(f"Could not reach GitHub: {exc.reason}") from exc
+        raise GetError(tr("Could not reach GitHub: {reason}", reason=exc.reason)) from exc
     except (ValueError, OSError) as exc:
-        raise GetError(f"Could not read GitHub's answer: {exc}") from exc
+        raise GetError(tr("Could not read GitHub's answer: {exc}", exc=exc)) from exc
 
     keep = [{
         "tag": r.get("tag_name") or "",
@@ -193,7 +194,7 @@ def latest(kind, dev=False, refresh=False):
                                        "prerelease")}
             out.update(kind=kind, repo=repo, asset=asset)
             return out
-    raise GetError(f"No download found in the releases of {repo}.")
+    raise GetError(tr("No download found in the releases of {repo}.", repo=repo))
 
 
 def when(rel):
@@ -216,7 +217,7 @@ def download(rel, into, progress=None):
     # kind, as Windows reads it, whichever system this runs on.
     name = re.split(r"[\\/]", rel["asset"]["name"])[-1]
     if not name.lower().endswith(".zip"):
-        raise GetError("That release file isn't a zip.")
+        raise GetError(tr("That release file isn't a zip."))
     dest = into / name
     total = rel["asset"]["size"]
     done = 0
@@ -229,8 +230,8 @@ def download(rel, into, progress=None):
                     break
                 done += len(chunk)
                 if total and done > total:
-                    raise GetError("The download is bigger than GitHub said "
-                                   "it would be, so it was stopped.")
+                    raise GetError(tr("The download is bigger than GitHub said "
+                                   "it would be, so it was stopped."))
                 sha.update(chunk)
                 f.write(chunk)
                 if progress:
@@ -240,19 +241,19 @@ def download(rel, into, progress=None):
         raise
     except (urllib.error.URLError, OSError) as exc:
         dest.unlink(missing_ok=True)
-        raise GetError(f"The download failed: {exc}") from exc
+        raise GetError(tr("The download failed: {exc}", exc=exc)) from exc
 
     if total and done != total:
         dest.unlink(missing_ok=True)
-        raise GetError("The download ended early. Try again.")
+        raise GetError(tr("The download ended early. Try again."))
     want = (rel["asset"].get("digest") or "").lower()
     if want.startswith("sha256:") and want[7:] != sha.hexdigest():
         dest.unlink(missing_ok=True)
-        raise GetError("The download doesn't match the checksum GitHub "
-                       "publishes for it, so it wasn't used.")
+        raise GetError(tr("The download doesn't match the checksum GitHub "
+                       "publishes for it, so it wasn't used."))
     if not zipfile.is_zipfile(dest):
         dest.unlink(missing_ok=True)
-        raise GetError("What arrived is not a zip file.")
+        raise GetError(tr("What arrived is not a zip file."))
     _prune(into)
     return dest
 
@@ -286,8 +287,8 @@ def _ue4ss_root(zf):
         if len(parts) >= 2 and parts[-2].lower() == "ue4ss" \
                 and parts[-1].lower() == "ue4ss.dll":
             return "/".join(parts[:-2])
-    raise GetError("That zip has no ue4ss\\UE4SS.dll in it, so it is not the "
-                   "Palworld build of UE4SS.")
+    raise GetError(tr("That zip has no ue4ss\\UE4SS.dll in it, so it is not the "
+                   "Palworld build of UE4SS."))
 
 
 def park(path):
@@ -448,16 +449,19 @@ def carry_over(old_mods, new_mods):
                       for d in (schema / sub).iterdir() if d.is_dir())
     out = []
     if mods:
-        out.append(f"Kept your {plural(len(mods), 'mod')} and "
-                   f"{'its' if len(mods) == 1 else 'their'} settings")
+        out.append(trn("Kept your {n} mod and its settings",
+                       "Kept your {n} mods and their settings", len(mods)))
     if schema_mods:
-        out.append(f"Kept your {plural(schema_mods, 'PalSchema mod')}")
+        out.append(trn("Kept your {n} PalSchema mod", "Kept your {n} PalSchema mods",
+                       schema_mods))
     if lists:
-        out.append(f"Kept which mods are on and off in {' and '.join(lists)}")
+        out.append(tr("Kept which mods are on and off in {lists}",
+                      lists=and_list(lists)))
     if edited:
-        out.append(f"Kept your {', '.join(edited)}. This release's "
-                   + ("copies are beside them" if len(edited) > 1
-                      else "copy is beside it") + " as .new")
+        out.append(tr("Kept your {files}. This release's copies are beside them as .new",
+                      files=', '.join(edited)) if len(edited) > 1 else
+                   tr("Kept your {files}. This release's copy is beside it as .new",
+                      files=', '.join(edited)))
     return out
 
 
@@ -504,14 +508,14 @@ def install_ue4ss(zip_path, paths):
         if existing.exists():
             old = park(existing)
             parked.append(old)
-            results.append(f"Kept your old UE4SS as {old.name}")
+            results.append(tr("Kept your old UE4SS as {name}", name=old.name))
         # A flat-layout UE4SS.dll beside it would load instead of the new one.
         flat = win64 / "UE4SS.dll"
         if flat.is_file():
             flat_old = park(flat)
             parked.append(flat_old)
-            results.append(f"Moved the old flat UE4SS.dll aside as "
-                           f"{flat_old.name}")
+            results.append(tr("Moved the old flat UE4SS.dll aside as "
+                           "{name}", name=flat_old.name))
 
         try:
             written = 0
@@ -528,7 +532,7 @@ def install_ue4ss(zip_path, paths):
                 with zf.open(name) as src, open(target, "wb") as dst:
                     shutil.copyfileobj(src, dst)
                 written += 1
-            results.append(f"Installed UE4SS into {win64}")
+            results.append(tr("Installed UE4SS into {win64}", win64=win64))
             # Parking took ue4ss\Mods along. Copied back, so the parked
             # UE4SS stays whole for going back to.
             if old is not None and (old / "Mods").is_dir():
@@ -539,16 +543,16 @@ def install_ue4ss(zip_path, paths):
             except OSError:
                 if old is not None:
                     raise GetError(
-                        f"Installing UE4SS stopped part way ({exc}). Your "
-                        f"old UE4SS and your mods are safe in {old.name}. To "
-                        f"go back to it, delete the ue4ss folder beside it "
-                        f"and rename {old.name} to ue4ss.") from exc
+                        tr("Installing UE4SS stopped part way ({exc}). Your "
+                        "old UE4SS and your mods are safe in {name}. To "
+                        "go back to it, delete the ue4ss folder beside it "
+                        "and rename {name} to ue4ss.", exc=exc, name=old.name)) from exc
             raise
 
     if not any((win64 / n).is_file() for n in PROXY_NAMES):
-        results.append("Warning: the zip carried no proxy DLL (dwmapi.dll), "
-                       "so the game may not load UE4SS.")
+        results.append(tr("Warning: the zip carried no proxy DLL (dwmapi.dll), "
+                       "so the game may not load UE4SS."))
     if not (win64 / "ue4ss" / "MemberVariableLayout.ini").is_file():
-        results.append("Warning: MemberVariableLayout.ini is missing from "
-                       "this build. Mods that read game data may fail.")
+        results.append(tr("Warning: MemberVariableLayout.ini is missing from "
+                       "this build. Mods that read game data may fail."))
     return results, parked

@@ -65,6 +65,9 @@ def sandbox(tag):
     os.environ["PMM_DATA_DIR"] = str(sb / "data")
     os.environ["LOCALAPPDATA"] = str(sb / "localappdata")
     os.environ.pop("PALWORLD_PATH", None)
+    # English unless a test asks otherwise: a translation in the repo or a
+    # non-English Windows must not change what the checks read.
+    os.environ.setdefault("PMM_LANG", "en")
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
 

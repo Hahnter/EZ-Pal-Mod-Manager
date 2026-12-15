@@ -15,11 +15,13 @@ a = Analysis(
     [os.path.join(ROOT, 'palmods_gui.py')],
     pathex=[ROOT],                      # so palmods/palpaths/... resolve
     binaries=[],
-    datas=[(os.path.join(ROOT, 'assets', 'palmodmanager.ico'), '.')],
+    datas=[(os.path.join(ROOT, 'assets', 'palmodmanager.ico'), '.'),
+           # The translator template, and any translations shipped with a release.
+           (os.path.join(ROOT, 'lang', '*.json'), 'lang')],
     hiddenimports=['palmods', 'palpaths', 'palregistry', 'palinstall',
                    'palsafety', 'paltools', 'palui', 'palwindows',
                    'palmedia', 'palinfo', 'palicons', 'paltext', 'palget',
-                   'palworkshop', 'PIL.ImageTk'],
+                   'palworkshop', 'pallang', 'PIL.ImageTk'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

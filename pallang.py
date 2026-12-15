@@ -1,0 +1,329 @@
+"""Translations.
+
+Every piece of text the app shows goes through tr() or trn(), written in
+English in the code:
+
+    tr("Apply changes")
+    tr("Selected {path}", path=p)
+    trn("{n} mod", "{n} mods", count)
+
+The English text is the key. A language file maps it to the translation:
+
+    lang/zh.json
+    {
+      "language": "简体中文",
+      "strings": {
+        "Apply changes": "应用更改",
+        "Selected {path}": "已选择 {path}",
+        "{n} mod": {"other": "{n} 个模组"}
+      }
+    }
+
+Anything a file doesn't translate (or translates with an empty string) stays
+English, so a half-finished translation still works. A translation that
+breaks a {placeholder} falls back to English for that line instead of
+crashing.
+
+Language files are read from three places, later ones winning:
+  1. lang/ inside the program (translations shipped with a release)
+  2. lang/ next to EZPalModManager.exe (portable use)
+  3. %LOCALAPPDATA%\\PalModManager\\lang (opened by Language > Add or edit
+     a translation, in the app's menu)
+
+The choice is read once, the first time any text is needed, and changing it
+takes effect on the next start. That keeps every module-level label right
+without having to redraw the whole app.
+
+tools/make_template.py collects every string into lang/template.json, the
+file translators copy.
+"""
+
+import json
+import locale
+import os
+import sys
+from pathlib import Path
+
+ENGLISH = "en"
+TEMPLATE_NAME = "template.json"   # every string, in English; never a language
+TEMPLATE_HELP = (
+    "Copy this file, rename the copy to your language code (zh.json, "
+    "ko.json, pt-BR.json, ...), set \"language\" to your language's own name "
+    "and replace the English text on the right of each line. Keep anything "
+    "in {curly braces} exactly as it is: the app fills it in. Lines you "
+    "leave in English stay English. Entries with \"one\" and \"other\" are "
+    "for numbers: \"one\" is used for 1, \"other\" for everything else. "
+    "Languages with more forms can add \"few\" and \"many\"; languages "
+    "without plurals only need \"other\". Put the file in the lang folder "
+    "(in the app's menu: Language > Add or edit a translation) and pick "
+    "your language from that menu.")
+
+# Notes shown to translators next to strings that need them.
+NOTES = {
+    ", ": "Separator between items in a list: 'A, B and C'.",
+    "{items} and {last}": "End of a list: 'A, B and C'.",
+}
+
+_loaded = None          # loaded state: dict, or None until first use
+_problems = []        # files that could not be read, for the Language menu
+
+
+# ------------------------------------------------------------------ folders
+def _data_dir():
+    # palpaths.data_dir() without importing palpaths, which itself uses tr()
+    # while it is still being imported.
+    override = os.environ.get("PMM_DATA_DIR")
+    if override:
+        return Path(override)
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return Path(base) / "PalModManager"
+
+
+def user_dir():
+    """Where a player puts language files. Created on demand."""
+    return _data_dir() / "lang"
+
+
+def _bundled():
+    if hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS) / "lang"
+    return Path(__file__).resolve().parent / "lang"
+
+
+def _folders():
+    out = []
+    if hasattr(sys, "_MEIPASS"):
+        out.append(Path(sys._MEIPASS) / "lang")
+        out.append(Path(sys.executable).resolve().parent / "lang")
+    else:
+        out.append(Path(__file__).resolve().parent / "lang")
+    out.append(user_dir())
+    seen, unique = set(), []
+    for f in out:
+        key = str(f).lower()
+        if key not in seen:
+            seen.add(key)
+            unique.append(f)
+    return unique
+
+
+def _read(path):
+    try:
+        data = json.loads(path.read_text("utf-8-sig"))
+    except (OSError, ValueError) as e:
+        _problems.append(f"{path.name}: {e}")
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("strings"), dict):
+        _problems.append(f"{path.name}: no \"strings\" section")
+        return None
+    return data
+
+
+def available():
+    """{code: display name} for every language that can be picked."""
+    langs = {ENGLISH: "English"}
+    for folder in _folders():
+        try:
+            files = sorted(folder.glob("*.json"))
+        except OSError:
+            continue
+        for f in files:
+            code = f.stem
+            if code == ENGLISH or f.name == TEMPLATE_NAME:
+                continue
+            try:
+                data = json.loads(f.read_text("utf-8-sig"))
+                name = str(data.get("language") or code).strip() or code
+            except (OSError, ValueError, AttributeError) as e:
+                _problems.append(f"{f.name}: {e}")
+                continue
+            langs[code] = name
+    return langs
+
+
+def problems():
+    """Language files that were skipped, as 'name: reason' lines."""
+    _state()
+    return list(dict.fromkeys(_problems))
+
+
+# ----------------------------------------------------------------- settings
+def _saved_choice():
+    try:
+        data = json.loads((_data_dir() / "settings.json").read_text("utf-8"))
+        return str(data.get("language") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _system_codes():
+    """The Windows display language as candidate codes: ['pt-BR', 'pt']."""
+    name = ""
+    try:
+        import ctypes
+        lcid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        name = locale.windows_locale.get(lcid, "")
+    except (AttributeError, OSError, ValueError):
+        pass
+    if not name:
+        try:
+            name = locale.getlocale()[0] or ""
+        except ValueError:
+            name = ""
+    name = name.replace("_", "-")
+    if not name:
+        return []
+    out = [name]
+    if "-" in name:
+        out.append(name.split("-")[0])
+    return out
+
+
+def _match(code, langs):
+    """The available code that best fits `code`, case-insensitively."""
+    lower = {c.lower(): c for c in langs}
+    if code.lower() in lower:
+        return lower[code.lower()]
+    base = code.split("-")[0].lower()
+    if base in lower:
+        return lower[base]
+    for c in langs:
+        if c.split("-")[0].lower() == base:
+            return c
+    return None
+
+
+def chosen():
+    """The language code in use: the saved choice, else the Windows language
+    when there is a translation for it, else English."""
+    return _state()["code"]
+
+
+def _state():
+    global _loaded
+    if _loaded is not None:
+        return _loaded
+    _loaded = {"code": ENGLISH, "strings": {}}
+    try:
+        langs = available()
+        # PMM_LANG picks a language for one run (tests, screenshots).
+        want = os.environ.get("PMM_LANG") or _saved_choice()
+        code = None
+        if want == ENGLISH:
+            code = ENGLISH
+        elif want:
+            code = _match(want, langs)
+        if code is None:
+            for cand in _system_codes():
+                code = _match(cand, langs)
+                if code:
+                    break
+        code = code or ENGLISH
+        strings = {}
+        for folder in _folders():
+            if code == ENGLISH and folder == _bundled():
+                continue    # English needs no file; a user's en.json can reword it
+            f = folder / f"{code}.json"
+            if f.is_file():
+                data = _read(f)
+                if data:
+                    strings.update({k: v for k, v in data["strings"].items()
+                                    if v not in ("", None)})
+        _loaded = {"code": code, "strings": strings}
+    except Exception as e:  # noqa: BLE001 -- text must never stop the app
+        _problems.append(str(e))
+    return _loaded
+
+
+def write_template(folder):
+    """Copy the shipped template into `folder`, replacing an older copy."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    src = _bundled() / TEMPLATE_NAME
+    dest = folder / TEMPLATE_NAME
+    data = src.read_bytes()
+    if not dest.is_file() or dest.read_bytes() != data:
+        dest.write_bytes(data)
+    return dest
+
+
+def reset():
+    """Forget the loaded language so the next tr() reads it again (tests)."""
+    global _loaded
+    _loaded = None
+    _problems.clear()
+
+
+# ------------------------------------------------------------------ plurals
+def _form(code, n):
+    """CLDR plural category for whole numbers, for the common languages."""
+    base = code.split("-")[0].lower()
+    try:
+        n = abs(int(n))
+    except (TypeError, ValueError):
+        return "other"
+    if base in ("zh", "ja", "ko", "vi", "th", "id", "ms", "lo", "my"):
+        return "other"
+    if base in ("fr", "pt") and code.lower() != "pt-pt":
+        return "one" if n in (0, 1) else "other"
+    if base in ("ru", "uk", "be", "sr", "hr", "bs"):
+        if n % 10 == 1 and n % 100 != 11:
+            return "one"
+        if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+            return "few"
+        return "many"
+    if base == "pl":
+        if n == 1:
+            return "one"
+        if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+            return "few"
+        return "many"
+    if base in ("cs", "sk"):
+        return "one" if n == 1 else "few" if 2 <= n <= 4 else "other"
+    return "one" if n == 1 else "other"
+
+
+# ---------------------------------------------------------------- lookups
+def _fill(text, fallback, fields):
+    if not fields:
+        return text
+    try:
+        return text.format(**fields)
+    except (KeyError, IndexError, ValueError, AttributeError):
+        try:
+            return fallback.format(**fields)
+        except (KeyError, IndexError, ValueError, AttributeError):
+            return fallback
+
+
+def N_(text):
+    """Mark English text for the template without translating it yet.
+
+    For text that doubles as an id (a mod's state, a filter name): the code
+    keeps comparing the English, and tr() is applied where it's shown.
+    """
+    return text
+
+
+def tr(text, /, **fields):
+    """`text` in the chosen language, with {fields} filled in."""
+    found = _state()["strings"].get(text)
+    if isinstance(found, dict):  # a plural entry used without a number
+        found = found.get("other") or found.get("one")
+    return _fill(found if isinstance(found, str) else text, text, fields)
+
+
+def trn(one, other, n, /, **fields):
+    """The singular or plural text for the number n, in the chosen language.
+
+    The English singular is the key. {n} is always available as a field.
+    """
+    state = _state()
+    fields.setdefault("n", n)
+    english = one if n == 1 else other
+    found = state["strings"].get(one)
+    if isinstance(found, dict):
+        found = found.get(_form(state["code"], n)) or found.get("other")
+    elif not isinstance(found, str):
+        found = None
+    return _fill(found or english, english, fields)

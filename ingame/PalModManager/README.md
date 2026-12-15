@@ -47,6 +47,32 @@ Mods with their own in-game settings screen, Pal Insight on `F6`, PalMiniMap on
 `F5`, are usually better configured there. This is for the ones that have no UI
 of their own.
 
+## Languages
+
+The app is in English, and it can show any language someone has translated it
+into. Pick one from the **⋯** menu under **Language**. The menu keeps the word
+"Language" beside a translated name, so you can always find your way back. The
+switch takes effect when the app restarts, and it offers to restart for you.
+
+To translate it yourself:
+
+1. In the **⋯** menu, choose **Language > Add or edit a translation**. A folder
+   opens with `template.json` selected. It holds every line of text in the app.
+2. Copy `template.json` and rename the copy to your language code: `zh.json`,
+   `ko.json`, `ja.json`, `pt-BR.json` and so on.
+3. Open the copy in any text editor. Set `"language"` to your language's own
+   name, then replace the English on the right side of each line. Leave the
+   left side alone, and keep anything in `{curly braces}` exactly as it is:
+   the app fills those in.
+4. Save it as UTF-8 and pick your language from the menu.
+
+Lines you leave in English stay English, so a half-done translation still
+works. Lines with `"one"` and `"other"` are for numbers: `"one"` is used for 1,
+`"other"` for everything else. Languages without plurals only need `"other"`.
+
+Language files can also go in a `lang` folder beside `EZPalModManager.exe`. If
+you translate the app, share your file and it can ship with the next release.
+
 ## The in-game panel
 
 | Key | Action |
@@ -122,6 +148,9 @@ Delete that folder to uninstall.
   invisible from inside the game. Run the app once and the panel stays current.
 - The panel attaches to Palworld's UI layout widget. If a patch renames it, `F8`
   logs `no UI layout widget found` rather than crashing.
+- The in-game panel and the files the app writes for it stay in English. So do
+  the shareable modlist text and the app's error log, so they read the same for
+  everyone.
 
 ## Troubleshooting
 

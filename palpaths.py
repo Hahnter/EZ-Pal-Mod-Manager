@@ -25,6 +25,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from pallang import tr
 
 STEAM_APPID = "1623730"
 SERVER_APPID = "2394010"
@@ -187,6 +188,7 @@ DEFAULTS = {
     "last_install_dir": None,
     "installs": [],             # every install the user has pointed us at
     "auto_backup": True,        # back up saves before a new mod setup launches
+    "language": "",             # language code; "" follows Windows when a translation exists
 }
 
 
@@ -225,18 +227,18 @@ def kind_of(path):
 def validate(path):
     """Return (ok, message) for a candidate game or dedicated-server folder."""
     if not path:
-        return False, "No folder given."
+        return False, tr("No folder given.")
     p = Path(path)
     if not p.is_dir():
-        return False, "That folder does not exist."
+        return False, tr("That folder does not exist.")
     kind = kind_of(p)
     if kind == "client":
-        return True, "Palworld found."
+        return True, tr("Palworld found.")
     if kind == "server":
-        return True, "Palworld dedicated server found."
-    return False, ("No Palworld-Win64-Shipping.exe (Steam), "
+        return True, tr("Palworld dedicated server found.")
+    return False, (tr("No Palworld-Win64-Shipping.exe (Steam), "
                    "Palworld-WinGDK-Shipping.exe (Game Pass) or PalServer "
-                   "executable under Pal\\Binaries.")
+                   "executable under Pal\\Binaries."))
 
 
 def binaries(path):
@@ -345,7 +347,7 @@ def _steam_candidates():
             apps = lib / "steamapps"
             for appid, default, source in (
                 (STEAM_APPID, "Palworld", "Steam"),
-                (SERVER_APPID, "PalServer", "Steam dedicated server"),
+                (SERVER_APPID, "PalServer", tr("Steam dedicated server")),
             ):
                 manifest = apps / f"appmanifest_{appid}.acf"
                 folder = default
@@ -392,7 +394,7 @@ def _loose_candidates():
                     "SteamLibrary/steamapps/common/PalServer",
                     "Program Files (x86)/Steam/steamapps/common/Palworld",
                     "Program Files (x86)/Steam/steamapps/common/PalServer"):
-            out.append((d / rel, "folder scan"))
+            out.append((d / rel, tr("folder scan")))
     return out
 
 
@@ -403,7 +405,7 @@ def detect(extra=None):
     """
     cands = []
     if extra:
-        cands.append((Path(extra), "your choice"))
+        cands.append((Path(extra), tr("your choice")))
     cands += _steam_candidates() + _xbox_candidates() + _loose_candidates()
 
     seen, out = set(), []
@@ -471,7 +473,7 @@ def set_game(path, remember=True):
                  if str(i).lower() != str(_game).lower()]
         save_settings({"game_path": str(_game),
                        "installs": [str(_game)] + known[:9]})
-    return True, f"Using {_game}"
+    return True, tr("Using {game}", game=_game)
 
 
 def install_key(path):
@@ -489,11 +491,11 @@ def label(path):
     p = Path(path)
     kind = kind_of(p)
     if kind == "server":
-        return "Dedicated server"
+        return tr("Dedicated server")
     if "xboxgames" in str(p).lower():
-        return "Palworld (Xbox)"
+        return tr("Palworld (Xbox)")
     if steam_manifest(p):
-        return "Palworld (Steam)"
+        return tr("Palworld (Steam)")
     return "Palworld"
 
 
@@ -547,7 +549,7 @@ def require_game():
     g = game()
     if g is None:
         raise FileNotFoundError(
-            "Palworld was not found automatically. Point the tool at your "
-            "install folder (the one containing the Pal folder)."
+            tr("Palworld was not found automatically. Point the tool at your "
+            "install folder (the one containing the Pal folder).")
         )
     return g

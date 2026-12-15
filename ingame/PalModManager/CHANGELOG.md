@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Language files**
+
+- The app can now be translated. All its text comes from a language file, and
+  **Language** in the **⋯** menu picks one. English stays built in.
+- **Language > Add or edit a translation** opens the folder for language files
+  with `template.json`, every line of the app in English, ready to copy and
+  translate. The README says how.
+- A translation that misses lines, or breaks one, falls back to English for
+  those lines instead of failing.
+- If Windows is set to a language there's a translation for, the app starts in
+  it. Choosing English in the menu keeps it in English.
+
 ## 1.1.4
 
 **Blueprint mods in LogicMods aren't called "Wrong folder"**
