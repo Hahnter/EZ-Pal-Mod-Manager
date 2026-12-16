@@ -174,3 +174,12 @@ Game Pass) for lines starting
 
 Mods stopped working after using the CurseForge app? Open the desktop app and
 press **Repair UE4SS**.
+
+## Privacy
+
+The app collects nothing and sends nothing about you. It only goes online
+when you open the UE4SS or PalSchema install window, to ask GitHub for the
+latest release and download it from there. Everything else, your settings
+and any translation you make, stays in `%LOCALAPPDATA%\PalModManager` on
+your PC. The name you type in the Translate window goes only into the file
+you choose to share.

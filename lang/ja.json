@@ -775,6 +775,8 @@
     "this server's Mods\\PalModSettings.ini": "このサーバーの Mods\\PalModSettings.ini",
     "Mod Management": "MOD管理",
     "Palworld's Options > Mod Management": "パルワールドの「オプション > MOD管理」",
-    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "一部の翻訳はまだ下書きです。おかしな行があれば「翻訳に協力する」で直せます。"
+    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "一部の翻訳はまだ下書きです。おかしな行があれば「翻訳に協力する」で直せます。",
+    "Name the file after its language code, like de.json or pt-BR.json, so the app knows which language it is.": "ファイル名を de.json や pt-BR.json のように言語コードにしてください。そうするとアプリがどの言語か判断できます。",
+    "it's far too big to be a language file": "言語ファイルにしては大きすぎます"
   }
 }

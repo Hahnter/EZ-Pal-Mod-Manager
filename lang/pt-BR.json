@@ -809,6 +809,8 @@
     "this server's Mods\\PalModSettings.ini": "o Mods\\PalModSettings.ini deste servidor",
     "Mod Management": "Gerenciamento de Mods",
     "Palworld's Options > Mod Management": "Opções > Gerenciamento de Mods do Palworld",
-    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "Algumas traduções ainda são rascunhos. Se uma linha parecer errada, você pode corrigi-la com Ajudar a traduzir."
+    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "Algumas traduções ainda são rascunhos. Se uma linha parecer errada, você pode corrigi-la com Ajudar a traduzir.",
+    "Name the file after its language code, like de.json or pt-BR.json, so the app knows which language it is.": "Dê ao arquivo o nome do código do idioma, como de.json ou pt-BR.json, para o app saber qual idioma é.",
+    "it's far too big to be a language file": "é grande demais para ser um arquivo de idioma"
   }
 }

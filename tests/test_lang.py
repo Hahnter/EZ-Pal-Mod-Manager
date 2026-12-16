@@ -57,6 +57,34 @@ for path in shipped:
     check(f"{path.name}: covers the whole template", set(strings) >= set(english),
           sorted(set(english) - set(strings))[:5])
 
+check.section("untrusted language files")
+lang_file("xa", {"Install failed:\n\n{exc}": "Boom {exc.__class__.__init__.__globals__}",
+                 "Hi {name}": "Hola {name:>99999999}",
+                 "Bye {name}": "Adiós {name}"}, folder=user)
+use("xa")
+from pallang import tr  # noqa: E402
+check("attribute access in a translation falls back to English",
+      tr("Install failed:\n\n{exc}", exc=ValueError("x")) == "Install failed:\n\nx")
+check("a format the English doesn't use falls back", tr("Hi {name}", name="A") == "Hi A")
+check("a plain translated placeholder still works", tr("Bye {name}", name="A") == "Adiós A")
+(user / "xa.json").unlink()
+use("en")
+bad = SB / "not a code.json"
+bad.write_text('{"strings": {}}', "utf-8")
+try:
+    pallang.import_file(bad)
+    check("a file not named after a language code is refused", False)
+except ValueError:
+    check("a file not named after a language code is refused", True)
+big = SB / "big" / "xb.json"
+big.parent.mkdir()
+big.write_bytes(b'{"strings": {}, "pad": "' + b"x" * (pallang.MAX_FILE + 1) + b'"}')
+try:
+    pallang.import_file(big)
+    check("a file too big to be a translation is refused", False)
+except ValueError:
+    check("a file too big to be a translation is refused", True)
+
 check.section("template")
 res = subprocess.run([sys.executable, str(ROOT / "tools" / "make_template.py"), "--check"],
                      capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT))

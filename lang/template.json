@@ -1,7 +1,7 @@
 {
   "language": "English",
   "translator": "",
-  "app_version": "1.1.4",
+  "app_version": "1.2.0",
   "_help": "Copy this file, rename the copy to your language code (zh.json, ko.json, pt-BR.json, ...), set \"language\" to your language's own name and replace the English text on the right of each line. Keep anything in {curly braces} exactly as it is: the app fills it in. Lines you leave in English stay English. Entries with \"one\" and \"other\" are for numbers: \"one\" is used for 1, \"other\" for everything else. Languages with more forms can add \"few\" and \"many\"; languages without plurals only need \"other\". Easier: click the globe button at the top of the app, then Help translate, and translate line by line inside the app.",
   "_notes": {
     ", ": "Separator between items in a list: 'A, B and C'.",
@@ -642,6 +642,8 @@
     "That mod is not a folder on disk.": "That mod is not a folder on disk.",
     "A language file ends in .json.": "A language file ends in .json.",
     "That's the blank template. Copy it, rename the copy to your language code (like zh.json) and translate it first.": "That's the blank template. Copy it, rename the copy to your language code (like zh.json) and translate it first.",
+    "Name the file after its language code, like de.json or pt-BR.json, so the app knows which language it is.": "Name the file after its language code, like de.json or pt-BR.json, so the app knows which language it is.",
+    "it's far too big to be a language file": "it's far too big to be a language file",
     "That file couldn't be read: {error}": "That file couldn't be read: {error}",
     "That isn't a language file for this app: it has no \"strings\" section.": "That isn't a language file for this app: it has no \"strings\" section.",
     "A curly brace is unmatched. Copy the parts in curly braces exactly.": "A curly brace is unmatched. Copy the parts in curly braces exactly.",

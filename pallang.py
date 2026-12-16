@@ -108,8 +108,13 @@ def _folders():
     return unique
 
 
+MAX_FILE = 4 * 1024 * 1024       # the biggest real translation is ~150 KB
+
+
 def _read(path):
     try:
+        if path.stat().st_size > MAX_FILE:
+            raise ValueError("too big to be a language file")
         data = json.loads(path.read_text("utf-8-sig"))
     except (OSError, ValueError) as e:
         _problems.append(f"{path.name}: {e}")
@@ -282,7 +287,12 @@ def import_file(path):
         raise ValueError(tr("That's the blank template. Copy it, rename the "
                             "copy to your language code (like zh.json) and "
                             "translate it first."))
+    if not valid_code(code):
+        raise ValueError(tr("Name the file after its language code, like de.json "
+                            "or pt-BR.json, so the app knows which language it is."))
     try:
+        if path.stat().st_size > MAX_FILE:
+            raise ValueError(tr("it's far too big to be a language file"))
         data = json.loads(path.read_text("utf-8-sig"))
     except (OSError, ValueError) as e:
         raise ValueError(tr("That file couldn't be read: {error}", error=e)) from e
@@ -453,9 +463,27 @@ def _form(code, n):
 
 
 # ---------------------------------------------------------------- lookups
+def _parts(text):
+    """Each {placeholder} with its conversion and format, or None if the
+    braces are broken."""
+    import string
+    try:
+        return {(f, c, spec) for _, f, spec, c in string.Formatter().parse(text)
+                if f is not None}
+    except ValueError:
+        return None
+
+
 def _fill(text, fallback, fields):
     if not fields:
         return text
+    # A translation may only use the placeholders the English uses, exactly
+    # as written there. Language files come from strangers, and str.format
+    # can reach attributes ({exc.__class__...}) or pad to any width.
+    if text is not fallback:
+        mine, theirs = _parts(text), _parts(fallback)
+        if mine is None or theirs is None or not mine <= theirs:
+            text = fallback
     try:
         return text.format(**fields)
     except (KeyError, IndexError, ValueError, AttributeError):

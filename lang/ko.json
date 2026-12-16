@@ -775,6 +775,8 @@
     "this server's Mods\\PalModSettings.ini": "이 서버의 Mods\\PalModSettings.ini",
     "Mod Management": "모드 관리",
     "Palworld's Options > Mod Management": "팰월드의 옵션 > 모드 관리",
-    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "일부 번역은 아직 초안입니다. 어색한 줄이 있으면 번역 돕기로 고칠 수 있습니다."
+    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "일부 번역은 아직 초안입니다. 어색한 줄이 있으면 번역 돕기로 고칠 수 있습니다.",
+    "Name the file after its language code, like de.json or pt-BR.json, so the app knows which language it is.": "파일 이름을 de.json이나 pt-BR.json처럼 언어 코드로 지정해 주세요. 그래야 앱이 어떤 언어인지 알 수 있습니다.",
+    "it's far too big to be a language file": "언어 파일이라기엔 너무 큽니다"
   }
 }

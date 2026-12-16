@@ -775,6 +775,8 @@
     "this server's Mods\\PalModSettings.ini": "此服务器的 Mods\\PalModSettings.ini",
     "Mod Management": "模组管理",
     "Palworld's Options > Mod Management": "幻兽帕鲁的“选项 > 模组管理”",
-    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "部分翻译还是初稿。如果某一行读起来不对，可以用“帮助翻译”来修改。"
+    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "部分翻译还是初稿。如果某一行读起来不对，可以用“帮助翻译”来修改。",
+    "Name the file after its language code, like de.json or pt-BR.json, so the app knows which language it is.": "请用语言代码给文件命名，例如 de.json 或 pt-BR.json，这样应用才知道它是哪种语言。",
+    "it's far too big to be a language file": "文件太大，不可能是语言文件"
   }
 }
