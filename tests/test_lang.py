@@ -242,6 +242,45 @@ check("closing keeps the current language and doesn't ask again",
       json.loads(settings.read_text("utf-8")).get("language") == "xx")
 check("then carries on (to finding Palworld)", after == [True])
 
+check.section("translate window")
+import paltranslate                         # noqa: E402
+tw = paltranslate.TranslateWindow(app)
+pump(0.2)
+check("starts with a list of languages by name",
+      any("日本語" in tw.choice_list.get(i) for i in range(tw.choice_list.size())))
+idx = next(i for i, c in enumerate(tw.choices) if c[0] == "ja")
+tw.choice_list.selection_set(idx)
+tw._start()
+pump(0.1)
+check("opens the editor on the first line", tw.current == tw.keys[0], tw.current)
+tw.boxes[""].insert("1.0", "すべて")
+tw._step(1)
+ja = user / "ja.json"
+check("Enter saves the line to ja.json", ja.is_file() and
+      json.loads(ja.read_text("utf-8"))["strings"].get(tw.keys[0]) == "すべて")
+check("and moves to the next line", tw.current == tw.keys[1], tw.current)
+key = next(k for k in tw.keys if k == "{n} mod")
+tw._show(key)
+check("number lines ask once for Japanese (no plurals)", list(tw.boxes) == ["other"], list(tw.boxes))
+tw.boxes["other"].insert("1.0", "モッド")
+tw._step(1)
+check("a line that drops {n} isn't saved", key not in json.loads(ja.read_text("utf-8"))["strings"])
+check("and says why", "{n}" in tw.problem.cget("text"), tw.problem.cget("text"))
+tw.boxes["other"].delete("1.0", "end")
+tw.boxes["other"].insert("1.0", "{n} 個のモッド")
+tw._step(1)
+check("fixed, it's saved", json.loads(ja.read_text("utf-8"))["strings"].get(key) == {"other": "{n} 個のモッド"})
+tw.destroy()
+ru = paltranslate.TranslateWindow(app, "ru")
+ru._show("{n} mod")
+check("Russian asks for its three number forms", list(ru.boxes) == ["one", "few", "many"], list(ru.boxes))
+ru.destroy()
+check("a finished translation is listed as a language", pallang.available().get("ja"))
+picked.clear()
+tw = paltranslate.TranslateWindow(app, "ja")
+tw._use_now()
+check("Use it now switches to it", picked == [("ja", True)], picked)
+
 import palwindows as W                      # noqa: E402
 cfg_entry = next(e for e in app._entries_cache if e["name"] == "PalMiniMap")
 windows = {
@@ -255,6 +294,7 @@ windows = {
     "setup": lambda: G.SetupWindow(app),
     "configure": lambda: G.ConfigWindow(app, cfg_entry["name"], cfg_entry["configs"]),
     "language": lambda: G.LanguageWindow(app),
+    "translate": lambda: paltranslate.TranslateWindow(app, "xx"),
 }
 for name, opener in windows.items():
     before = set(root.winfo_children())
@@ -265,7 +305,11 @@ for name, opener in windows.items():
         continue
     pump(0.3)
     new = [w for w in root.winfo_children() if w not in before]
-    found = untranslated([t for w in new for t in texts(w)] +
+    # The translate window shows the English line being translated: that's
+    # the point of it, not an untranslated label.
+    english = {str(getattr(w, "english", {}).get(getattr(w, "current", None), ""))
+               for w in new}
+    found = untranslated([t for w in new for t in texts(w) if t not in english] +
                          [w.title() for w in new if isinstance(w, tk.Toplevel)])
     check(f"{name}: translated", not found, found)
     for w in new:

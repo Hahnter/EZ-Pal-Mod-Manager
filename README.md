@@ -374,6 +374,7 @@ offered there because it could never apply before the next launch anyway.
 | `palicons.py` | Icons and the app mark, drawn in code; no image files |
 | `paltext.py` | Wording helpers (`plural`, `and_list`) |
 | `pallang.py` | Translations: `tr()`, `trn()`, language files and plural rules |
+| `paltranslate.py` | The Translate window: translate the app line by line, inside it |
 | `palget.py` | Downloading UE4SS and PalSchema from their GitHub releases |
 | `palmedia.py` | Mod descriptions and pictures: clipboard, files, archives, links |
 | `palinfo.py` | The mod info window and picture viewer |
@@ -422,7 +423,8 @@ or a `lang` folder beside the exe.
 Players reach all of it from the globe button at the top of the main window
 (`LanguageWindow` in `palmods_gui.py`): the list of languages, **Load language
 file…** (`pallang.import_file`, which copies a file into the lang folder) and
-**Help translate…**. The window also opens once on the first start that has a
+**Help translate…** (`paltranslate.py`, a line-by-line editor that saves to
+the lang folder as you go). The window also opens once on the first start that has a
 translation to offer, unless `language` is already set in `settings.json`.
 
 ## Building from source

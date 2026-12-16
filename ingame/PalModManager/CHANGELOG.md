@@ -13,9 +13,10 @@
   for, the app starts in it.
 - **Load language file…** takes a `.json` file someone sent you, puts it in
   the right place and switches to it.
-- **Help translate…** opens the language folder with `template.json`, every
-  line of the app in English, ready to copy and translate. The README says
-  how.
+- **Help translate…** opens a Translate window: pick your language, then
+  type a translation under each English line and press Enter. It saves as
+  you go, warns about a missing `{placeholder}`, and **Show file** gives you
+  the file to share. No files to copy or edit by hand.
 - A translation that misses lines, or breaks one, falls back to English for
   those lines instead of failing.
 

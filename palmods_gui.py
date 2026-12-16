@@ -35,6 +35,7 @@ import palregistry
 import palsafety
 import palwindows
 import pallang
+import paltranslate
 import palworkshop
 from pallang import N_, tr, trn
 from paltext import and_list
@@ -242,7 +243,7 @@ class LanguageWindow(tk.Toplevel):
                 tick._img = mark
                 tick.pack(side="right")
             for w in (row, inner, *parts):
-                w.bind("<Button-1>", lambda _e, c=code: self._pick(c))
+                w.bind("<Button-1>", lambda _e=None, c=code: self._pick(c))
         if len(names) == 1:
             tk.Label(self.body, text=tr("No translations yet. If you load one, "
                                         "or make one with Help translate, it "
@@ -283,7 +284,9 @@ class LanguageWindow(tk.Toplevel):
         self._pick(code, reload=code == pallang.chosen())
 
     def _help(self):
-        self.app.open_language_folder()
+        # This window holds the grab; the translate window needs it.
+        self._close()
+        self.app.open_translate()
 
     def _close(self):
         if self.first_run:
@@ -1981,22 +1984,9 @@ class App:
             return
         self.root.destroy()
 
-    def open_language_folder(self):
-        """Open the folder language files go in, with a fresh template."""
-        folder = pallang.user_dir()
-        try:
-            pallang.write_template(folder)
-        except OSError as exc:
-            messagebox.showerror("EZ Pal Mod Manager", str(exc))
-            return
-        open_in_explorer(folder / pallang.TEMPLATE_NAME)
-        messagebox.showinfo(
-            "EZ Pal Mod Manager",
-            tr("To translate the app, copy {template}, rename the copy to your "
-               "language code (for example zh.json or ko.json), and translate "
-               "the text in it. Keep anything in {{curly braces}} as it is.\n\n"
-               "Then use Load language file, or pick it from the Language window.",
-               template=pallang.TEMPLATE_NAME))
+    def open_translate(self, code=None):
+        """Translate the app line by line, inside the app."""
+        paltranslate.TranslateWindow(self, code)
 
     def open_log(self):
         palwindows.LogWindow(self)

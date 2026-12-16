@@ -21,7 +21,7 @@ a = Analysis(
     hiddenimports=['palmods', 'palpaths', 'palregistry', 'palinstall',
                    'palsafety', 'paltools', 'palui', 'palwindows',
                    'palmedia', 'palinfo', 'palicons', 'paltext', 'palget',
-                   'palworkshop', 'pallang', 'PIL.ImageTk'],
+                   'palworkshop', 'pallang', 'paltranslate', 'PIL.ImageTk'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

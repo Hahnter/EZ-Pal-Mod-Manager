@@ -54,8 +54,9 @@ TEMPLATE_HELP = (
     "leave in English stay English. Entries with \"one\" and \"other\" are "
     "for numbers: \"one\" is used for 1, \"other\" for everything else. "
     "Languages with more forms can add \"few\" and \"many\"; languages "
-    "without plurals only need \"other\". When it's done, click the globe "
-    "button at the top of the app and use Load language file.")
+    "without plurals only need \"other\". Easier: click the globe button "
+    "at the top of the app, then Help translate, and translate line by line "
+    "inside the app.")
 
 # Notes shown to translators next to strings that need them.
 NOTES = {
@@ -273,6 +274,125 @@ def import_file(path):
     if path.resolve() != target.resolve():
         target.write_bytes(path.read_bytes())
     return code
+
+
+# ------------------------------------------------------- translating in-app
+# Languages offered when starting a translation, each in its own name, so a
+# translator never has to know a language code. Anything else: "Other".
+COMMON = [
+    ("zh", "简体中文", "Chinese (Simplified)"),
+    ("zh-TW", "繁體中文", "Chinese (Traditional)"),
+    ("ja", "日本語", "Japanese"),
+    ("ko", "한국어", "Korean"),
+    ("ru", "Русский", "Russian"),
+    ("uk", "Українська", "Ukrainian"),
+    ("pl", "Polski", "Polish"),
+    ("cs", "Čeština", "Czech"),
+    ("de", "Deutsch", "German"),
+    ("fr", "Français", "French"),
+    ("es", "Español", "Spanish"),
+    ("pt-BR", "Português (Brasil)", "Portuguese (Brazil)"),
+    ("it", "Italiano", "Italian"),
+    ("nl", "Nederlands", "Dutch"),
+    ("sv", "Svenska", "Swedish"),
+    ("hu", "Magyar", "Hungarian"),
+    ("tr", "Türkçe", "Turkish"),
+    ("vi", "Tiếng Việt", "Vietnamese"),
+    ("th", "ไทย", "Thai"),
+    ("id", "Bahasa Indonesia", "Indonesian"),
+]
+
+FORM_ORDER = ("one", "few", "many", "other")
+
+
+def template():
+    """The shipped template: {"strings": {...}, "_notes": {...}}."""
+    data = json.loads((_bundled() / TEMPLATE_NAME).read_text("utf-8-sig"))
+    return {"strings": data.get("strings", {}), "notes": data.get("_notes", {})}
+
+
+def forms(code):
+    """The plural forms `code` uses, with example numbers for each:
+    [("one", [1, 21, 31]), ("few", [2, 3, 4]), ...]."""
+    seen = {}
+    for n in range(0, 200):
+        seen.setdefault(_form(code, n), []).append(n)
+    return [(f, seen[f][:4]) for f in FORM_ORDER if f in seen]
+
+
+def valid_code(code):
+    import re
+    return bool(re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?", code or "")) \
+        and code.lower() != ENGLISH
+
+
+def own_file(code):
+    return user_dir() / f"{code}.json"
+
+
+def load_translation(code):
+    """What's translated so far for `code`: the shipped file, then the
+    player's own copy on top. Returns (name, translator, strings)."""
+    name, who, strings = "", "", {}
+    for folder in _folders():
+        f = folder / f"{code}.json"
+        if f.is_file():
+            try:
+                data = json.loads(f.read_text("utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict) and isinstance(data.get("strings"), dict):
+                name = str(data.get("language") or name)
+                who = str(data.get("translator") or who)
+                strings.update({k: v for k, v in data["strings"].items()
+                                if v not in ("", None, {})})
+    return name, who, strings
+
+
+def save_translation(code, name, translator, strings):
+    """Write the player's translation to the lang folder. Lines left empty
+    are left out, so they stay English."""
+    order = list(template()["strings"])
+    keep = {}
+    for key in order + [k for k in strings if k not in order]:
+        value = strings.get(key)
+        if isinstance(value, dict):
+            value = {f: v for f, v in value.items() if v}
+        if value:
+            keep[key] = value
+    data = {"language": name, "translator": translator, "strings": keep}
+    target = own_file(code)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    os.replace(tmp, target)
+    return target
+
+
+def fields_of(text):
+    """The {placeholders} in a piece of text, or None if its braces are broken."""
+    import string
+    try:
+        return {f for _, f, _, _ in string.Formatter().parse(text) if f}
+    except ValueError:
+        return None
+
+
+def check_line(english, text):
+    """Why a translated line wouldn't work, or "" when it's fine."""
+    if not text:
+        return ""
+    want, got = fields_of(english) or set(), fields_of(text)
+    if got is None:
+        return tr("A curly brace is unmatched. Copy the parts in curly braces exactly.")
+    lost, extra = sorted(want - got), sorted(got - want)
+    if lost:
+        return tr("Keep {fields} in your text: the app fills it in.",
+                  fields=" ".join("{" + f + "}" for f in lost))
+    if extra:
+        return tr("{fields} isn't in the English. Remove it or copy the name exactly.",
+                  fields=" ".join("{" + f + "}" for f in extra))
+    return ""
 
 
 def reset():

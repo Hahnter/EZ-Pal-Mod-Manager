@@ -64,22 +64,20 @@ and the ⋯ menu keeps the English word "(Language)" beside the translated one.
 
 ### Translating the app
 
-1. Click the globe, then **Help translate…**. A folder opens with
-   `template.json` selected. It holds every line of text in the app.
-2. Copy `template.json` and rename the copy to your language code: `zh.json`,
-   `ko.json`, `ja.json`, `pt-BR.json` and so on.
-3. Open the copy in any text editor. Set `"language"` to your language's own
-   name, then replace the English on the right side of each line. Leave the
-   left side alone, and keep anything in `{curly braces}` exactly as it is:
-   the app fills those in.
-4. Save it as UTF-8, click the globe and pick your language.
+1. Click the globe, then **Help translate…**.
+2. Pick your language from the list and click **Start translating**.
+3. Each line of the app appears in English with a box under it. Type your
+   translation and press **Enter** to save it and go to the next line. Keep
+   anything in `{curly braces}` exactly as it is: the app puts a name or a
+   number there, and it warns you if one goes missing.
+4. Click **Use it now** to see the app in your language.
 
-Lines you leave in English stay English, so a half-done translation still
-works. Lines with `"one"` and `"other"` are for numbers: `"one"` is used for 1,
-`"other"` for everything else. Languages without plurals only need `"other"`.
+Your work saves as you go, so you can stop and continue later. Lines you skip
+stay in English. **Only untranslated** hides the lines you've done.
 
-If you translate the app, share your file and it can ship with the next
-release, so everyone gets that language without loading anything.
+To share your translation, click **Show file (to share)** and send that file
+to the mod's author or post it on the mod page. It can then ship with the
+next release, so everyone gets that language without loading anything.
 
 ## The in-game panel
 
