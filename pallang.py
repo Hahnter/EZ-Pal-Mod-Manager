@@ -467,6 +467,8 @@ def _parts(text):
     """Each {placeholder} with its conversion and format, or None if the
     braces are broken."""
     import string
+    if not isinstance(text, str):
+        return None
     try:
         return {(f, c, spec) for _, f, spec, c in string.Formatter().parse(text)
                 if f is not None}
@@ -521,6 +523,6 @@ def trn(one, other, n, /, **fields):
     found = state["strings"].get(one)
     if isinstance(found, dict):
         found = found.get(_form(state["code"], n)) or found.get("other")
-    elif not isinstance(found, str):
+    if not isinstance(found, str):   # a file can hold anything: 5, [1], null
         found = None
     return _fill(found or english, english, fields)

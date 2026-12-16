@@ -67,6 +67,12 @@ check("attribute access in a translation falls back to English",
       tr("Install failed:\n\n{exc}", exc=ValueError("x")) == "Install failed:\n\nx")
 check("a format the English doesn't use falls back", tr("Hi {name}", name="A") == "Hi A")
 check("a plain translated placeholder still works", tr("Bye {name}", name="A") == "Adiós A")
+lang_file("xa", {"{n} mod": {"one": 5, "other": [1]}, "Install": 123}, folder=user)
+use("xa")
+from pallang import trn  # noqa: E402
+check("a plural form that isn't text falls back, no crash",
+      trn("{n} mod", "{n} mods", 2) == "2 mods")
+check("a line that isn't text falls back, no crash", tr("Install") == "Install")
 (user / "xa.json").unlink()
 use("en")
 bad = SB / "not a code.json"
