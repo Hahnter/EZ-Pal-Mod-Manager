@@ -236,14 +236,8 @@ class LanguageWindow(tk.Toplevel):
                               font=self.app.f_name, anchor="w", cursor="hand2"),
                      tk.Label(inner, text=code, bg=row["bg"], fg=FAINT,
                               font=self.app.f_small, cursor="hand2")]
-            if code in drafts:
-                parts.append(tk.Label(inner, text=tr("draft, corrections welcome"),
-                                      bg=row["bg"], fg=WARN, font=self.app.f_small,
-                                      cursor="hand2"))
             parts[0].pack(side="left")
             parts[1].pack(side="left", padx=8)
-            if len(parts) > 2:
-                parts[2].pack(side="left")
             if on:
                 mark = icon("check", GOOD, 16)
                 tick = tk.Label(inner, image=mark, bg=row["bg"])
@@ -251,6 +245,13 @@ class LanguageWindow(tk.Toplevel):
                 tick.pack(side="right")
             for w in (row, inner, *parts):
                 w.bind("<Button-1>", lambda _e=None, c=code: self._pick(c))
+        if drafts & set(names):
+            # One quiet line for all of them, not a label on every row.
+            tk.Label(self.body, text=tr("Some translations are early drafts. If a "
+                                        "line reads wrong, you can fix it with "
+                                        "Help translate."),
+                     bg=BG, fg=FAINT, font=self.app.f_small, wraplength=480,
+                     justify="left").pack(anchor="w", pady=(10, 0))
         if len(names) == 1:
             tk.Label(self.body, text=tr("No translations yet. If you load one, "
                                         "or make one with Help translate, it "

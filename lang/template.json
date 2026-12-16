@@ -36,7 +36,7 @@
     "Close": "Close",
     "Load language file…": "Load language file…",
     "Help translate…": "Help translate…",
-    "draft, corrections welcome": "draft, corrections welcome",
+    "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.": "Some translations are early drafts. If a line reads wrong, you can fix it with Help translate.",
     "No translations yet. If you load one, or make one with Help translate, it shows up here.": "No translations yet. If you load one, or make one with Help translate, it shows up here.",
     "Couldn't read {problem}": "Couldn't read {problem}",
     "Choose a language file": "Choose a language file",
