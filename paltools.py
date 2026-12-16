@@ -19,7 +19,8 @@ from pathlib import Path
 
 import palmods
 import palregistry
-from paltext import plural
+from paltext import and_list, plural
+from pallang import tr, trn
 
 
 # ==========================================================================
@@ -102,13 +103,12 @@ def _holds(names, most=3):
     '1 other mod' takes as much room as its name.
     """
     if len(names) > most + 1:
-        return (f"It holds {', '.join(names[:most])} and "
-                f"{plural(len(names) - most, 'other mod')} that aren't "
-                f"installed now.")
-    listed = (names[0] if len(names) == 1
-              else f"{', '.join(names[:-1])} and {names[-1]}")
-    verb = "isn't" if len(names) == 1 else "aren't"
-    return f"It holds {listed}, which {verb} installed now."
+        return trn("It holds {names} and {n} other mod that aren't installed now.",
+                   "It holds {names} and {n} other mods that aren't installed now.",
+                   len(names) - most, names=', '.join(names[:most]))
+    return trn("It holds {names}, which isn't installed now.",
+               "It holds {names}, which aren't installed now.",
+               len(names), names=and_list(names))
 
 
 def _holds_paks(folder):
@@ -153,44 +153,44 @@ def find_leftovers(paths, data):
                 # A folder holding paks is mods, not their settings.
                 if folder.name == "LogicMods" and low not in pak_names \
                         and low not in workshop and not _holds_paks(f):
-                    add(f, "orphaned folder",
-                        f"config folder for '{f.name}', which isn't installed", True)
+                    add(f, tr("orphaned folder"),
+                        tr("config folder for '{name}', which isn't installed", name=f.name), True)
                 continue
             if low.endswith((".pak", ".pak.disabled")):
                 continue
             if low.endswith(".pmm-bak"):
-                add(f, "install backup",
-                    "copy kept when an install replaced this file", False)
+                add(f, tr("install backup"),
+                    tr("copy kept when an install replaced this file"), False)
                 continue
             # 'My.Mod_P.json' belongs to 'My.Mod_P.pak'; match by prefix, not stem.
             if any(low.startswith(n + '.') for n in pak_names):
                 continue
             if low.endswith((".ucas", ".utoc", ".ucas.disabled", ".utoc.disabled")):
-                add(f, "orphaned pak half",
-                    f"IoStore file for '{stem}', whose .pak is gone", True)
+                add(f, tr("orphaned pak half"),
+                    tr("IoStore file for '{stem}', whose .pak is gone", stem=stem), True)
             else:
-                add(f, "orphaned config",
-                    f"belongs to '{f.name.split('.')[0]}', which isn't installed", True)
+                add(f, tr("orphaned config"),
+                    tr("belongs to '{value}', which isn't installed", value=f.name.split('.')[0]), True)
 
     for name in ("UE4SS.dll.bak", "UE4SS-settings.ini.bak", "UE4SS.log.bak"):
         if (win64 / name).is_file():
-            add(win64 / name, "old UE4SS file",
-                "flat-layout UE4SS file parked by Repair", False)
+            add(win64 / name, tr("old UE4SS file"),
+                tr("flat-layout UE4SS file parked by Repair"), False)
     if (win64 / "Mods.flat-bak").is_dir():
-        add(win64 / "Mods.flat-bak", "old UE4SS folder",
-            "flat Win64\\Mods folder parked by Repair", False)
+        add(win64 / "Mods.flat-bak", tr("old UE4SS folder"),
+            tr("flat Win64\\Mods folder parked by Repair"), False)
     for d in sorted(game.glob("_UE4SS_backup_*")):
         if d.is_dir():
-            add(d, "old UE4SS backup", "backup of an earlier UE4SS install", False)
+            add(d, tr("old UE4SS backup"), tr("backup of an earlier UE4SS install"), False)
     # The UE4SS installer keeps whatever it replaced, rather than deleting it.
     for d in sorted(win64.glob("*.pmm-old-*")):
         missing = _parked_mods(d, data) if d.is_dir() else []
         if missing:
-            add(d, "old UE4SS with mods", _holds(missing), False,
+            add(d, tr("old UE4SS with mods"), _holds(missing), False,
                 missing=missing)
         else:
-            add(d, "old UE4SS", "the UE4SS this app replaced, kept in case you "
-                                 "want it back", False)
+            add(d, tr("old UE4SS"), tr("the UE4SS this app replaced, kept in case you "
+                                 "want it back"), False)
 
     ws_mods = ws.get("runtime", {}).get("mods")
     for _, root in paths["mod_roots"]:
@@ -203,14 +203,14 @@ def find_leftovers(paths, data):
                 continue
             files = [f for f in d.rglob("*") if f.is_file()]
             if not files:
-                add(d, "empty mod folder", "no files at all", True)
+                add(d, tr("empty mod folder"), tr("no files at all"), True)
             elif all(f.name.lower() in ("enabled.txt", "enabled.txt.disabled")
                      for f in files):
-                add(d, "empty mod folder",
-                    "only an enabled.txt -- the mod itself is gone", True)
+                add(d, tr("empty mod folder"),
+                    tr("only an enabled.txt -- the mod itself is gone"), True)
         for f in sorted(root.rglob("*.pmm-bak")):
-            add(f, "install backup",
-                "copy kept when an install replaced this file", False)
+            add(f, tr("install backup"),
+                tr("copy kept when an install replaced this file"), False)
     return items
 
 
@@ -248,8 +248,8 @@ def read_load_order(paths):
 def write_load_order(paths, entries):
     f = load_order_file(paths)
     if not f.parent.is_dir():
-        raise FileNotFoundError("BPModLoaderMod isn't installed, so there is "
-                                "no load order to write.")
+        raise FileNotFoundError(tr("BPModLoaderMod isn't installed, so there is "
+                                "no load order to write."))
     header, _ = read_load_order(paths)
     clean = []
     for e in entries:
@@ -342,9 +342,9 @@ def load_modlist(path):
     try:
         doc = json.loads(Path(path).read_text("utf8"))
     except (OSError, ValueError) as exc:
-        raise ValueError(f"Couldn't read that file: {exc}") from exc
+        raise ValueError(tr("Couldn't read that file: {exc}", exc=exc)) from exc
     if not isinstance(doc, dict) or doc.get("format") != FORMAT:
-        raise ValueError("That isn't a EZ Pal Mod Manager modlist.")
+        raise ValueError(tr("That isn't a EZ Pal Mod Manager modlist."))
     return doc
 
 

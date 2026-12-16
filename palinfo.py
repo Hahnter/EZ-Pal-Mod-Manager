@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox
 import palmedia
 import palregistry
 import palworkshop
+from pallang import N_, tr
 from paltext import plural
 from palui import (open_link, BG, SURFACE, RAISED, LINE, TEXT, DIM, FAINT, ACCENT, GOOD,
                    WARN, BAD, Pill, button, dark_titlebar, menu as dark_menu,
@@ -41,7 +42,7 @@ class ImageViewer(tk.Toplevel):
         super().__init__(parent)
         self.images, self.index, self._img = list(images), index, None
         self.configure(bg="#08090c")
-        self.title("Picture")
+        self.title(tr("Picture"))
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         self.box = (int(sw * 0.8), int(sh * 0.8))
         self.geometry(f"{self.box[0]}x{self.box[1] + 30}+{int(sw * .1)}+{int(sh * .07)}")
@@ -70,14 +71,18 @@ class ImageViewer(tk.Toplevel):
             thumb = path
         self._img = photo(thumb)
         self.label.config(image=self._img or "", text="" if self._img else path.name)
-        more = f"{self.index + 1} of {len(self.images)}   ·   ← → to browse   ·   " \
+        more = tr("{value} of {count}   ·   ← → to browse   ·   ", value=self.index + 1, count=len(self.images)) \
             if len(self.images) > 1 else ""
-        self.caption.config(text=f"{more}click or Esc to close")
+        self.caption.config(text=tr("{more}click or Esc to close", more=more))
 
 
 # ==========================================================================
 # the info window
 # ==========================================================================
+# Source ids as people read them; Nexus and CurseForge are names.
+SOURCE_LABELS = {"local": N_("your mod"), "manual": N_("manual"), "unknown": N_("unknown")}
+
+
 class ModInfoWindow(Window):
     HERO = (760, 340)
     THUMB = (128, 72)
@@ -91,23 +96,24 @@ class ModInfoWindow(Window):
         meta = palregistry.get(self.mod)
         # The list rows stay lean; type, folder and version are shown here.
         workshop = entry.get("workshop")
-        kind = {"lua": "Lua script mod", "c++": "C++ script mod",
-                "palschema": "PalSchema mod"}.get(entry["kind"])
+        kind = {"lua": tr("Lua script mod"), "c++": tr("C++ script mod"),
+                "palschema": tr("PalSchema mod")}.get(entry["kind"])
         if workshop:
             kinds = [palworkshop.TYPE_LABELS.get(t, t) for t in workshop["types"]]
-            bits = ["Steam Workshop mod" + (f" ({', '.join(kinds)})" if kinds else ""),
-                    f"by {workshop['author']}" if workshop["author"] else
-                    f"item {workshop['item']}"]
+            bits = [tr("Steam Workshop mod") + (f" ({', '.join(kinds)})" if kinds else ""),
+                    tr("by {author}", author=workshop['author']) if workshop["author"] else
+                    tr("item {item}", item=workshop['item'])]
         else:
             if kind is None:
-                kind = "blueprint pak" if entry.get("where") == "LogicMods" else "pak mod"
-            bits = [f"{kind} in {entry.get('where', '?')}",
+                kind = tr("blueprint pak") if entry.get("where") == "LogicMods" else tr("pak mod")
+            bits = [tr("{kind} in {folder}", kind=kind, folder=entry.get('where', '?')),
                     palregistry.describe_source(self.mod, meta)]
         version = meta.get("version") or (entry.get("extra") if entry["group"] in
                                           ("UE4SS mods", "Workshop mods") else None)
         if version:
             bits.append(f"v{version}")
-        bits.append(entry["state"][:1].upper() + entry["state"][1:])
+        state = tr(entry["state"])
+        bits.append(state[:1].upper() + state[1:])
         sub = "   ·   ".join(bits)
         super().__init__(app, entry.get("label") or self.mod, sub, size="840x820")
         self.minsize(700, 520)
@@ -115,10 +121,10 @@ class ModInfoWindow(Window):
         self.shown = None                   # image shown in the hero area
         self.mod_path = entry.get("path")
 
-        button(self.foot, "Save", self._save, "primary", app.f_name,
+        button(self.foot, tr("Save"), self._save, "primary", app.f_name,
                (22, 8)).pack(side="right")
-        self.page_btn = button(self.foot, "Open Workshop page" if workshop
-                               else "Open mod page", self._open_page,
+        self.page_btn = button(self.foot, tr("Open Workshop page") if workshop
+                               else tr("Open mod page"), self._open_page,
                                "quiet", app.f_small, (14, 8))
         self.page_btn.pack(side="right", padx=8)
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -136,23 +142,23 @@ class ModInfoWindow(Window):
     # ------------------------------------------------------------ pictures
     def _build_pictures(self):
         app = self.app
-        self.section("Pictures")
+        self.section(tr("Pictures"))
         self.pic_frame = tk.Frame(self.body, bg=SURFACE)
         self.pic_frame.pack(fill="x", padx=22)
 
         tools = tk.Frame(self.body, bg=SURFACE)
         tools.pack(fill="x", padx=22, pady=(8, 0))
-        self.paste_img_btn = button(tools, "Paste image", self._paste_image,
+        self.paste_img_btn = button(tools, tr("Paste image"), self._paste_image,
                                     "quiet", app.f_small, (12, 5))
         self.paste_img_btn.pack(side="left")
-        button(tools, "Add pictures…", self._add_files, "quiet", app.f_small,
+        button(tools, tr("Add pictures…"), self._add_files, "quiet", app.f_small,
                (12, 5)).pack(side="left", padx=6)
         self.clip_note = tk.Label(tools, text="", bg=SURFACE, fg=GOOD,
                                   font=app.f_small)
         self.clip_note.pack(side="left", padx=8)
         if not palmedia.HAVE_PIL:
             self.paste_img_btn.config(state="disabled")
-            self.clip_note.config(text="Pictures need Pillow, which this build lacks.",
+            self.clip_note.config(text=tr("Pictures need Pillow, which this build lacks."),
                                   fg=WARN)
 
         self.suggest = tk.Frame(self.body, bg=SURFACE)
@@ -187,7 +193,7 @@ class ModInfoWindow(Window):
                 img = None
             self._photos.append(img)
             lbl = tk.Label(hero, image=img or "", bg="#0d0f13", cursor="hand2",
-                           text="" if img else "Couldn't display this picture",
+                           text="" if img else tr("Couldn't display this picture"),
                            fg=FAINT)
             lbl.pack(fill="both", expand=True)
             gallery = images if shown in images else [shown]
@@ -196,10 +202,10 @@ class ModInfoWindow(Window):
         else:
             empty = tk.Frame(hero, bg="#0d0f13")
             empty.place(relx=.5, rely=.5, anchor="center")
-            tk.Label(empty, text="No pictures yet", bg="#0d0f13", fg=DIM,
+            tk.Label(empty, text=tr("No pictures yet"), bg="#0d0f13", fg=DIM,
                      font=self.app.f_body).pack()
-            tk.Label(empty, text="Copy one from the mod page and press Paste image,"
-                                 "\nor add screenshots from your PC.",
+            tk.Label(empty, text=tr("Copy one from the mod page and press Paste image,"
+                                 "\nor add screenshots from your PC."),
                      bg="#0d0f13", fg=FAINT, font=self.app.f_small,
                      justify="center").pack(pady=(4, 0))
 
@@ -212,8 +218,8 @@ class ModInfoWindow(Window):
         sug = palmedia.suggestions(self.mod, self.mod_path)
         if sug["images"]:
             self._suggestion(
-                f"Found {plural(len(sug['images']), 'picture')} in the mod's folder.",
-                "Add them", lambda s=sug["images"]: self._add_paths(s))
+                tr("Found {pictures} in the mod's folder.", pictures=plural(len(sug['images']), 'picture')),
+                tr("Add them"), lambda s=sug["images"]: self._add_paths(s))
 
     def _thumb(self, strip, images, i, path, is_cover):
         cell = tk.Frame(strip, bg=ACCENT if path == self.shown else SURFACE,
@@ -229,7 +235,7 @@ class ModInfoWindow(Window):
                        cursor="hand2")
         lbl.pack()
         if is_cover:
-            tk.Label(cell, text="Cover", bg=SURFACE, fg=DIM,
+            tk.Label(cell, text=tr("Cover"), bg=SURFACE, fg=DIM,
                      font=self.app.f_pill).pack(fill="x")
         lbl.bind("<Button-1>", lambda _e, p=path: self._show(p))
         lbl.bind("<Double-Button-1>", lambda _e: ImageViewer(self, images, i))
@@ -237,13 +243,13 @@ class ModInfoWindow(Window):
 
     def _thumb_menu(self, event, images, path):
         m = dark_menu(self, self.app.f_small)
-        m.add_command(label="View full size",
+        m.add_command(label=tr("View full size"),
                       command=lambda: ImageViewer(self, images, images.index(path)))
-        m.add_command(label="Use as cover",
+        m.add_command(label=tr("Use as cover"),
                       command=lambda: self._set_cover(path))
-        m.add_command(label="Show in folder", command=lambda: open_in_explorer(path))
+        m.add_command(label=tr("Show in folder"), command=lambda: open_in_explorer(path))
         m.add_separator()
-        m.add_command(label="Remove", command=lambda: self._remove(path))
+        m.add_command(label=tr("Remove"), command=lambda: self._remove(path))
         try:
             m.tk_popup(event.x_root, event.y_root)
         finally:
@@ -256,13 +262,13 @@ class ModInfoWindow(Window):
     def _set_cover(self, path):
         palmedia.set_cover(self.mod, path.name)
         self.shown = path
-        self._changed_media("Cover set.")
+        self._changed_media(tr("Cover set."))
 
     def _remove(self, path):
         palmedia.remove_image(self.mod, path.name)
         if self.shown == path:
             self.shown = None
-        self._changed_media("Picture removed.")
+        self._changed_media(tr("Picture removed."))
 
     def _paste_image(self):
         try:
@@ -271,13 +277,13 @@ class ModInfoWindow(Window):
             self.status.config(text=str(exc), fg=WARN)
             return
         self.shown = added[-1]
-        self._changed_media(f"Added {plural(len(added), 'picture')}.")
+        self._changed_media(tr("Added {pictures}.", pictures=plural(len(added), 'picture')))
 
     def _add_files(self):
         picked = filedialog.askopenfilenames(
-            parent=self, title="Add pictures",
-            filetypes=[("Pictures", " ".join(f"*{s}" for s in palmedia.IMAGE_SUFFIXES)),
-                       ("All files", "*.*")])
+            parent=self, title=tr("Add pictures"),
+            filetypes=[(tr("Pictures"), " ".join(f"*{s}" for s in palmedia.IMAGE_SUFFIXES)),
+                       (tr("All files"), "*.*")])
         if picked:
             self._add_paths(picked)
 
@@ -290,14 +296,14 @@ class ModInfoWindow(Window):
                 failed.append(Path(p).name)
         if added:
             self.shown = added[-1]
-        msg = f"Added {plural(len(added), 'picture')}."
+        msg = tr("Added {pictures}.", pictures=plural(len(added), 'picture'))
         if failed:
-            msg += f" Couldn't read: {', '.join(failed)}."
+            msg += tr(" Couldn't read: {join}.", join=', '.join(failed))
         self._changed_media(msg, WARN if failed else GOOD)
 
     def _changed_media(self, msg, fg=GOOD):
         self._render_pictures()
-        self.status.config(text=msg + "  Pictures are saved as you add them.", fg=fg)
+        self.status.config(text=msg + tr("  Pictures are saved as you add them."), fg=fg)
         self.app.media_changed(self.mod)
 
     def _suggestion(self, text, action, cmd):
@@ -316,14 +322,14 @@ class ModInfoWindow(Window):
             return
         kind, _ = palmedia.clipboard_image()
         if kind:
-            self.clip_note.config(text="← there's a picture on your clipboard", fg=GOOD)
+            self.clip_note.config(text=tr("← there's a picture on your clipboard"), fg=GOOD)
         else:
             self.clip_note.config(text="")
 
     # ------------------------------------------------------------ description
     def _build_description(self, meta):
         app = self.app
-        self.section("Description")
+        self.section(tr("Description"))
         self.note(palmedia.page_hint(meta), pady=(0, 6))
 
         frame = tk.Frame(self.body, bg=SURFACE)
@@ -344,9 +350,9 @@ class ModInfoWindow(Window):
 
         tools = tk.Frame(self.body, bg=SURFACE)
         tools.pack(fill="x", padx=22, pady=(8, 0))
-        button(tools, "Paste text", self._paste_text, "quiet", app.f_small,
+        button(tools, tr("Paste text"), self._paste_text, "quiet", app.f_small,
                (12, 5)).pack(side="left")
-        button(tools, "Clear", lambda: self.text.delete("1.0", "end"), "ghost",
+        button(tools, tr("Clear"), lambda: self.text.delete("1.0", "end"), "ghost",
                app.f_small, (10, 5)).pack(side="left", padx=6)
         self.count = tk.Label(tools, text="", bg=SURFACE, fg=FAINT, font=app.f_small)
         self.count.pack(side="right")
@@ -359,11 +365,11 @@ class ModInfoWindow(Window):
             row = tk.Frame(holder, bg="#1a2233", highlightthickness=1,
                            highlightbackground="#2b3a57")
             row.pack(fill="x", pady=(8, 0))
-            tk.Label(row, text=f"  The mod ships a {sug['readme_path'].name} "
-                               f"({len(sug['readme'])} characters).",
+            tk.Label(row, text=tr("  The mod ships a {name} "
+                               "({count} characters).", name=sug['readme_path'].name, count=len(sug['readme'])),
                      bg="#1a2233", fg="#b9cdfa", font=app.f_small,
                      anchor="w").pack(side="left", pady=6)
-            button(row, "Use it", lambda: (self._set_text(sug["readme"]),
+            button(row, tr("Use it"), lambda: (self._set_text(sug["readme"]),
                                            row.destroy()),
                    "quiet", app.f_small, (10, 3)).pack(side="right", padx=6, pady=4)
 
@@ -371,7 +377,7 @@ class ModInfoWindow(Window):
         self.text.edit_modified(False)
         body = self.text.get("1.0", "end")
         words = len(body.split())
-        self.count.config(text=f"{words} words" if words else "")
+        self.count.config(text=tr("{words} words", words=words) if words else "")
         # Grow with the text up to 24 lines; the page scrolls, not the box.
         lines = sum(max(1, len(ln) // 90 + 1) for ln in body.splitlines())
         self.text.configure(height=max(10, min(24, lines + 1)))
@@ -388,7 +394,7 @@ class ModInfoWindow(Window):
             clip = ""
         clip = clip.replace("\r\n", "\n").strip()
         if not clip:
-            self.status.config(text="There's no text on the clipboard.", fg=WARN)
+            self.status.config(text=tr("There's no text on the clipboard."), fg=WARN)
             return
         if self.text.tag_ranges("sel"):
             self.text.delete("sel.first", "sel.last")
@@ -398,7 +404,7 @@ class ModInfoWindow(Window):
         else:
             self.text.insert("1.0", clip)
         self._text_modified()
-        self.status.config(text="Pasted. Press Save to keep it.", fg=DIM)
+        self.status.config(text=tr("Pasted. Press Save to keep it."), fg=DIM)
 
     def _ctrl_v(self, event):
         # Ctrl+V in the text box pastes text as usual. Anywhere else in the
@@ -414,42 +420,42 @@ class ModInfoWindow(Window):
     # ------------------------------------------------------------ source
     def _build_source(self, meta):
         app = self.app
-        self.section("Where it came from")
+        self.section(tr("Where it came from"))
         box = tk.Frame(self.body, bg=SURFACE)
         box.pack(fill="x", padx=22)
         box.columnconfigure(1, weight=1)
 
         def label(r, text):
             tk.Label(box, text=text, bg=SURFACE, fg=DIM, font=app.f_small,
-                     anchor="w", width=12).grid(row=r, column=0, sticky="w", pady=4)
+                     anchor="w", width=max(12, len(text) + 1)).grid(row=r, column=0, sticky="w", pady=4)
 
         self.vars = {}
-        label(0, "Mod page")
+        label(0, tr("Mod page"))
         self.vars["url"] = tk.StringVar(value=meta.get("url") or "")
         link = tk.Entry(box, textvariable=self.vars["url"], bg=RAISED, fg=TEXT,
                         relief="flat", insertbackground=TEXT, font=app.f_small)
         link.grid(row=0, column=1, sticky="ew", ipady=5, ipadx=6)
-        self.link_note = tk.Label(box, text="Paste the page's address. The source "
-                                            "and ID fill in from the link itself.",
+        self.link_note = tk.Label(box, text=tr("Paste the page's address. The source "
+                                            "and ID fill in from the link itself."),
                                   bg=SURFACE, fg=FAINT, font=app.f_pill, anchor="w")
         self.link_note.grid(row=1, column=1, sticky="w")
         self.vars["url"].trace_add("write", lambda *_: self._link_changed())
 
-        label(2, "Source")
+        label(2, tr("Source"))
         self.source = tk.StringVar(value=meta.get("source") or "unknown")
         radios = tk.Frame(box, bg=SURFACE)
         radios.grid(row=2, column=1, sticky="w")
         for s in palregistry.SOURCES:
-            tk.Radiobutton(radios, text="your mod" if s == "local" else s, value=s,
+            tk.Radiobutton(radios, text=tr(SOURCE_LABELS.get(s, s)), value=s,
                            variable=self.source, bg=SURFACE, fg=DIM,
                            selectcolor=RAISED, activebackground=SURFACE,
                            activeforeground=TEXT, font=app.f_small, bd=0,
                            highlightthickness=0,
                            command=self._refresh_page_button).pack(side="left", padx=(0, 8))
 
-        for r, (key, text) in enumerate((("id", "Mod ID"), ("version", "Version"),
-                                         ("released", "Released"),
-                                         ("note", "Private notes")), start=3):
+        for r, (key, text) in enumerate((("id", tr("Mod ID")), ("version", tr("Version")),
+                                         ("released", tr("Released")),
+                                         ("note", tr("Private notes"))), start=3):
             label(r, text)
             self.vars[key] = tk.StringVar(value=str(meta.get(key) or ""))
             tk.Entry(box, textvariable=self.vars[key], bg=RAISED, fg=TEXT,
@@ -462,11 +468,11 @@ class ModInfoWindow(Window):
             self.source.set(parsed["source"])
             if parsed.get("id"):
                 self.vars["id"].set(str(parsed["id"]))
-            what = f"{parsed['source']} mod {parsed['id']}" if parsed.get("id") \
-                else f"{parsed['source']} page"
-            self.link_note.config(text=f"Recognised: {what}", fg=GOOD)
+            what = tr("{source} mod {id}", source=parsed['source'], id=parsed['id']) if parsed.get("id") \
+                else tr("{source} page", source=parsed['source'])
+            self.link_note.config(text=tr("Recognised: {what}", what=what), fg=GOOD)
         elif self.vars["url"].get().strip():
-            self.link_note.config(text="Saved as a link.", fg=FAINT)
+            self.link_note.config(text=tr("Saved as a link."), fg=FAINT)
         self._refresh_page_button()
 
     def _page_url(self):
@@ -486,8 +492,8 @@ class ModInfoWindow(Window):
         url = self._page_url()
         if url:
             open_link(url)
-            self.status.config(text="Copy the description or a picture there, then "
-                                    "come back and paste.", fg=DIM)
+            self.status.config(text=tr("Copy the description or a picture there, then "
+                                    "come back and paste."), fg=DIM)
 
     # ------------------------------------------------------------ install info
     def _build_install(self, meta):
@@ -496,36 +502,36 @@ class ModInfoWindow(Window):
         rec = palregistry.receipt(self.kind, self.mod)
         lines = []
         if meta.get("installed"):
-            lines.append(f"Installed {meta['installed']}"
-                         + (f" from {Path(meta['installed_from']).name}"
+            lines.append(tr("Installed {installed}", installed=meta['installed'])
+                         + (tr(" from {name}", name=Path(meta['installed_from']).name)
                             if meta.get("installed_from") else ""))
-        lines.append(f"{plural(len(rec['files']), 'file')} tracked, so it uninstalls cleanly"
-                     if rec else "Not installed by this app. Uninstall removes "
-                                 "its folder or pak.")
+        lines.append(tr("{files} tracked, so it uninstalls cleanly", files=plural(len(rec['files']), 'file'))
+                     if rec else tr("Not installed by this app. Uninstall removes "
+                                 "its folder or pak."))
         where = self.entry.get("path") or self.entry.get("pak_path")
-        self.section("On disk")
+        self.section(tr("On disk"))
         self.note("\n".join(lines))
         if where:
             row = tk.Frame(self.body, bg=SURFACE)
             row.pack(fill="x", padx=22, pady=(0, 16))
             tk.Label(row, text=where, bg=SURFACE, fg=FAINT, font=self.app.f_small,
                      anchor="w", wraplength=600, justify="left").pack(side="left")
-            show = button(row, "Show", lambda: open_in_explorer(where), "ghost",
+            show = button(row, tr("Show"), lambda: open_in_explorer(where), "ghost",
                           self.app.f_small, (8, 2))
             show.configure(bg=SURFACE)
             show.pack(side="right")
 
     def _build_workshop(self):
         w = self.entry["workshop"]
-        self.section("On disk")
-        self.note(f"Subscribed on the Steam Workshop as {w['name']}. Steam keeps "
-                  f"it up to date, and Palworld copies it into the game when it "
-                  f"starts. To remove it, unsubscribe on its Workshop page.")
+        self.section(tr("On disk"))
+        self.note(tr("Subscribed on the Steam Workshop as {name}. Steam keeps "
+                  "it up to date, and Palworld copies it into the game when it "
+                  "starts. To remove it, unsubscribe on its Workshop page.", name=w['name']))
         row = tk.Frame(self.body, bg=SURFACE)
         row.pack(fill="x", padx=22, pady=(0, 16))
         tk.Label(row, text=w["path"], bg=SURFACE, fg=FAINT, font=self.app.f_small,
                  anchor="w", wraplength=600, justify="left").pack(side="left")
-        show = button(row, "Show", lambda: open_in_explorer(w["path"]), "ghost",
+        show = button(row, tr("Show"), lambda: open_in_explorer(w["path"]), "ghost",
                       self.app.f_small, (8, 2))
         show.configure(bg=SURFACE)
         show.pack(side="right")
@@ -541,14 +547,14 @@ class ModInfoWindow(Window):
             try:
                 vals["id"] = int(vals["id"])
             except ValueError:
-                messagebox.showerror(TITLE, "Mod ID must be a number.", parent=self)
+                messagebox.showerror(TITLE, tr("Mod ID must be a number."), parent=self)
                 return False
         if vals.get("url"):
             vals["url"] = palmedia.parse_link(vals["url"]).get("url", vals["url"])
         palregistry.set_entry(self.mod, source=self.source.get(), **vals)
         palmedia.set_description(self.mod, self.text.get("1.0", "end"))
         self._baseline = self._snapshot()
-        self.status.config(text="Saved.", fg=GOOD)
+        self.status.config(text=tr("Saved."), fg=GOOD)
         self.app.media_changed(self.mod)
         if close:
             self.destroy()
@@ -556,8 +562,8 @@ class ModInfoWindow(Window):
 
     def _close(self):
         if self._snapshot() != self._baseline:
-            ans = messagebox.askyesnocancel(TITLE, "Save your changes to the "
-                                           "description and details?", parent=self)
+            ans = messagebox.askyesnocancel(TITLE, tr("Save your changes to the "
+                                           "description and details?"), parent=self)
             if ans is None:
                 return
             if ans:

@@ -25,6 +25,7 @@ from datetime import datetime, date
 from pathlib import Path
 
 import palpaths
+from pallang import tr
 
 SOURCES = ("Nexus", "CurseForge", "local", "manual", "unknown")
 
@@ -174,12 +175,12 @@ def describe_source(name, entry=None):
     e = entry if entry is not None else get(name)
     src = e.get("source")
     if src == "Nexus":
-        return f"Nexus {e['id']}" if e.get("id") else "Nexus"
+        return tr("Nexus {id}", id=e['id']) if e.get("id") else "Nexus"
     if src == "local":
-        return "your mod"
+        return tr("your mod")
     if src in ("CurseForge", "manual"):
         return src
-    return "source unknown"
+    return tr("source unknown")
 
 
 def age_note(entry):

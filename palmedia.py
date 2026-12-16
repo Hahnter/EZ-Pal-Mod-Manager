@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 
 import palpaths
 import palregistry
+from pallang import tr
 
 try:
     import warnings
@@ -134,8 +135,8 @@ def _store(name, img, digest):
 
 def _need_pil():
     if not HAVE_PIL:
-        raise MediaError("Images need the Pillow library, which isn't available "
-                         "in this build.")
+        raise MediaError(tr("Images need the Pillow library, which isn't available "
+                         "in this build."))
 
 
 def add_image_file(name, path):
@@ -147,10 +148,10 @@ def add_image_file(name, path):
         img = Image.open(io.BytesIO(raw))
         img.load()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
-        raise MediaError(f"{p.name} claims to be far bigger than any real "
-                         f"picture, so it wasn't opened.") from exc
+        raise MediaError(tr("{name} claims to be far bigger than any real "
+                         "picture, so it wasn't opened.", name=p.name)) from exc
     except OSError as exc:
-        raise MediaError(f"{p.name} isn't an image this app can read.") from exc
+        raise MediaError(tr("{name} isn't an image this app can read.", name=p.name)) from exc
     return _store(name, img, hashlib.sha1(raw).hexdigest()[:12])
 
 
@@ -190,9 +191,9 @@ def paste_images(name):
         return [add_image(name, value)]
     if kind == "files":
         return [add_image_file(name, f) for f in value]
-    raise MediaError("There's no image on the clipboard. In your browser, "
+    raise MediaError(tr("There's no image on the clipboard. In your browser, "
                      "right-click the picture and choose Copy image, then "
-                     "try again.")
+                     "try again."))
 
 
 def remove_image(name, filename):
@@ -394,11 +395,11 @@ def page_hint(entry):
     """How to copy information over from wherever this mod came from."""
     src = (entry or {}).get("source")
     if src in ("Nexus", "CurseForge"):
-        return (f"Open the {src} page, select the description and copy it, then "
-                f"press Paste text. For a picture, right-click it and choose "
-                f"Copy image, then press Paste image.")
+        return (tr("Open the {src} page, select the description and copy it, then "
+                "press Paste text. For a picture, right-click it and choose "
+                "Copy image, then press Paste image.", src=src))
     if src == "local":
-        return ("This is your mod. Write the description here and add your own "
-                "screenshots — they're included when you package it for sharing.")
-    return ("Link the mod's page below, or add a description and pictures of "
-            "your own.")
+        return (tr("This is your mod. Write the description here and add your own "
+                "screenshots — they're included when you package it for sharing."))
+    return (tr("Link the mod's page below, or add a description and pictures of "
+            "your own."))

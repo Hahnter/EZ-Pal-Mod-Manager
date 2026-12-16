@@ -25,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 import palpaths
+from pallang import tr
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -49,15 +50,15 @@ def build_info(game):
 
     if manifest and manifest.get("buildid"):
         return {"id": manifest["buildid"],
-                "label": f"build {manifest['buildid']}",
+                "label": tr("build {buildid}", buildid=manifest['buildid']),
                 "patched": manifest.get("updated") or (st.st_mtime if st else 0),
                 "source": "steam"}
     if st:
         when = datetime.fromtimestamp(st.st_mtime)
         return {"id": f"files-{st.st_size}-{int(st.st_mtime)}",
-                "label": f"game files of {when:%Y-%m-%d}",
+                "label": tr("game files of {when:%Y-%m-%d}", when=when),
                 "patched": st.st_mtime, "source": "files"}
-    return {"id": "unknown", "label": "unknown build", "patched": 0,
+    return {"id": "unknown", "label": tr("unknown build"), "patched": 0,
             "source": "none"}
 
 
@@ -144,7 +145,7 @@ def observe(paths, data):
 
     def label_of(build_id):
         if build_id == EARLIER:
-            return "an earlier build"
+            return tr("an earlier build")
         return labels.get(build_id, f"build {build_id}")
 
     ran_on = st.get("ran_on")
@@ -217,6 +218,12 @@ def switched_on(game, mod_ids, log=None):
 # conflict is about the asset, not the halves.
 ASSET_PARTS = re.compile(r"\.(uasset|uexp|ubulk|uptnl|umap)$", re.I)
 PATCH_PAK = re.compile(r"_p$", re.I)
+# Bookkeeping every cooked pak carries for itself, not game content: an
+# IoStore mod's .pak often holds nothing but its own AssetRegistry.bin. Two
+# mods both having one replace nothing of each other's.
+PAK_METADATA = re.compile(
+    r"(^|/)(assetregistry\.bin|[^/]*\.ushaderbytecode|[^/]*\.upipelinecache"
+    r"|[^/]*\.shaderbundle)$", re.I)
 
 
 def _assets(pak):
@@ -227,6 +234,8 @@ def _assets(pak):
     out = set()
     for f in pak.get("files", []):
         rel = f.replace("\\", "/").lstrip("/")
+        if PAK_METADATA.search(rel):
+            continue
         full = f"{base}/{rel}" if base else rel
         out.add(ASSET_PARTS.sub("", full.lower()))
     return out
@@ -250,12 +259,12 @@ def pak_priority(name):
 # had when the mod was built. After a patch that is a common way to crash on
 # load, and two mods that both replace one cannot work together at all.
 CORE_ASSETS = {
-    "bp_palplayercharacter": "the player character",
-    "bp_palplayercontroller": "the player controller",
-    "bp_palplayerstate": "the player state",
-    "bp_palgamemode": "the game mode",
-    "bp_palgamestate": "the game state",
-    "bp_palgameinstance": "the game instance",
+    "bp_palplayercharacter": tr("the player character"),
+    "bp_palplayercontroller": tr("the player controller"),
+    "bp_palplayerstate": tr("the player state"),
+    "bp_palgamemode": tr("the game mode"),
+    "bp_palgamestate": tr("the game state"),
+    "bp_palgameinstance": tr("the game instance"),
 }
 
 
@@ -556,7 +565,7 @@ def setup_fingerprint(data):
 def backup_saves(game, reason="manual", data=None, keep_auto=10):
     src = save_dir(game)
     if src is None:
-        raise FileNotFoundError("Couldn't find this install's SaveGames folder.")
+        raise FileNotFoundError(tr("Couldn't find this install's SaveGames folder."))
     root = _backup_root(game)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     dest, n = root / stamp, 1
@@ -612,13 +621,13 @@ def restore_backup(game, backup_id):
     you started.
     """
     if game_running(game):
-        raise RuntimeError("Close Palworld before restoring saves.")
+        raise RuntimeError(tr("Close Palworld before restoring saves."))
     src = _backup_root(game) / backup_id / "SaveGames"
     if not src.is_dir():
-        raise FileNotFoundError(f"Backup {backup_id} is missing its files.")
+        raise FileNotFoundError(tr("Backup {backup_id} is missing its files.", backup_id=backup_id))
     target = save_dir(game)
     if target is None:
-        raise FileNotFoundError("Couldn't find this install's SaveGames folder.")
+        raise FileNotFoundError(tr("Couldn't find this install's SaveGames folder."))
 
     safety = backup_saves(game, reason="before restore")
     aside = target.with_name(target.name + ".pmm-restoring")
@@ -688,5 +697,5 @@ def launch(game):
             subprocess.Popen([str(game / exe)], cwd=str(game))
             return exe
     raise FileNotFoundError(
-        "Couldn't start this install directly. Launch it the usual way -- "
-        "the app will still notice when it closes.")
+        tr("Couldn't start this install directly. Launch it the usual way -- "
+        "the app will still notice when it closes."))

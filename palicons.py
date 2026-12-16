@@ -145,6 +145,14 @@ def _undo(g):
     g.line((14, 11), (16.5, 11.5), (18.5, 13.5), (19, 16), (18.5, 18))
 
 
+def _globe(g):
+    g.circle(12, 12, 8.5)
+    x, y = g.p(12, 12)
+    rx, ry = 3.6 * g.k, 8.5 * g.k
+    g.d.ellipse((x - rx, y - ry, x + rx, y + ry), outline=g.c, width=g.w)
+    g.line((3.5, 12), (20.5, 12))
+
+
 def _x(g):
     g.line((6, 6), (18, 18))
     g.line((18, 6), (6, 18))
@@ -153,7 +161,8 @@ def _x(g):
 DRAW = {"play": _play, "download": _download, "search": _search, "more": _more,
         "check": _check, "alert": _alert, "error": _error, "dot": _dot,
         "clock": _clock, "external": _external, "photo": _photo,
-        "sliders": _sliders, "folder": _folder, "undo": _undo, "x": _x}
+        "sliders": _sliders, "folder": _folder, "undo": _undo, "x": _x,
+        "globe": _globe}
 
 
 def image(name, size, colour):

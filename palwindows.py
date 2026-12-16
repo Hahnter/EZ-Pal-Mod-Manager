@@ -18,6 +18,7 @@ import palregistry
 import palsafety
 import paltools
 import palworkshop
+from pallang import N_, tr, trn
 from paltext import plural
 from palui import (open_link, BG, SURFACE, RAISED, LINE, TEXT, DIM, FAINT, ACCENT, GOOD,
                    WARN, BAD, PEND, Pill, button, checkbox, human_size,
@@ -36,10 +37,10 @@ class LogWindow(Window):
     -- which mods started, and what failed -- are a few dozen among them.
     """
 
-    FILTERS = ("Mods", "Problems", "Everything")
+    FILTERS = (N_("Mods"), N_("Problems"), N_("Everything"))   # ids; shown with tr()
 
     def __init__(self, app):
-        super().__init__(app, "UE4SS log", "", size="980x640", scroll=False)
+        super().__init__(app, tr("UE4SS log"), "", size="980x640", scroll=False)
         self.path = app._paths["log"]
         self.lines, self.size, self.partial = [], 0, ""
         self.mode = tk.StringVar(value="Mods")
@@ -51,19 +52,19 @@ class LogWindow(Window):
         bar.pack(fill="x", padx=10, pady=8)
         self.tabs = {}
         for name in self.FILTERS:
-            lbl = tk.Label(bar, text=name, bg=SURFACE, fg=DIM, font=app.f_small,
+            lbl = tk.Label(bar, text=tr(name), bg=SURFACE, fg=DIM, font=app.f_small,
                            padx=10, pady=4, cursor="hand2")
             lbl.pack(side="left", padx=(0, 2))
             lbl.bind("<Button-1>", lambda _e, n=name: self._mode(n))
             self.tabs[name] = lbl
-        checkbox(bar, self.session_only, SURFACE, app.f_small, "Last session only",
+        checkbox(bar, self.session_only, SURFACE, app.f_small, tr("Last session only"),
                  self.reload).pack(side="left", padx=(14, 0))
-        checkbox(bar, self.follow, SURFACE, app.f_small, "Follow").pack(side="left", padx=8)
+        checkbox(bar, self.follow, SURFACE, app.f_small, tr("Follow")).pack(side="left", padx=8)
         entry = tk.Entry(bar, textvariable=self.needle, bg=RAISED, fg=TEXT,
                          insertbackground=TEXT, relief="flat", font=app.f_small,
                          width=22)
         entry.pack(side="right", ipady=3, ipadx=4)
-        tk.Label(bar, text="Find", bg=SURFACE, fg=FAINT,
+        tk.Label(bar, text=tr("Find"), bg=SURFACE, fg=FAINT,
                  font=app.f_small).pack(side="right", padx=6)
         self.needle.trace_add("write", lambda *_: self._render())
 
@@ -83,7 +84,7 @@ class LogWindow(Window):
                             ("other", FAINT)):
             self.text.tag_configure(tag, foreground=colour)
 
-        button(self.foot, "Open in editor", self._open, "quiet", app.f_small,
+        button(self.foot, tr("Open in editor"), self._open, "quiet", app.f_small,
                (12, 7)).pack(side="right")
         self._mode("Mods")
         self.reload()
@@ -108,7 +109,7 @@ class LogWindow(Window):
         text = self._read()
         if text is None:
             self.lines = []
-            self.subtitle.config(text="No UE4SS.log yet. Play once to create it.")
+            self.subtitle.config(text=tr("No UE4SS.log yet. Play once to create it."))
         else:
             lines = text.splitlines()
             if self.session_only.get():
@@ -139,8 +140,8 @@ class LogWindow(Window):
         if self.follow.get():
             self.text.see("end")
         problems = sum(1 for _, k in self.lines if k == "problem")
-        self.status.config(text=f"{len(shown)} of {len(self.lines)} lines"
-                                f"   ·   {plural(problems, 'problem line')}")
+        self.status.config(text=tr("{count} of {count2} lines"
+                                "   ·   {problem_lines}", count=len(shown), count2=len(self.lines), problem_lines=plural(problems, 'problem line')))
 
     def _tail(self):
         if not self.winfo_exists():
@@ -188,10 +189,10 @@ class LogWindow(Window):
 # ==========================================================================
 class ConflictsWindow(Window):
     def __init__(self, app):
-        super().__init__(app, "Conflicts & hotkeys",
-                         "Mods that fight over the same game files or the same "
-                         "keys. Only one of each can win.", size="760x620")
-        button(self.foot, "Close", self.destroy, "quiet", app.f_small,
+        super().__init__(app, tr("Conflicts & hotkeys"),
+                         tr("Mods that fight over the same game files or the same "
+                         "keys. Only one of each can win."), size="760x620")
+        button(self.foot, tr("Close"), self.destroy, "quiet", app.f_small,
                (14, 7)).pack(side="right")
         self._build()
 
@@ -204,45 +205,45 @@ class ConflictsWindow(Window):
         configs = {e["name"]: e["configs"] for e in scripts}
 
         pairs = sorted(conflicts["pairs"], key=lambda c: not c["live"])
-        self.section("Mods replacing the same game files", len(pairs))
+        self.section(tr("Mods replacing the same game files"), len(pairs))
         if not pairs:
-            self.note("None. No two paks replace the same asset.")
+            self.note(tr("None. No two paks replace the same asset."))
         for c in pairs:
             card = self.card()
             top = tk.Frame(card, bg=RAISED)
             top.pack(fill="x", padx=12, pady=(9, 2))
             tk.Label(top, text=f"{c['mods'][0]}  ×  {c['mods'][1]}", bg=RAISED,
                      fg=TEXT, font=app.f_name).pack(side="left")
-            Pill(top, "both on" if c["live"] else "one is off",
+            Pill(top, tr("both on") if c["live"] else tr("one is off"),
                  WARN if c["live"] else FAINT, SURFACE, RAISED,
                  app.f_pill).pack(side="left", padx=8)
             tk.Label(top, text=plural(c['assets'], 'shared asset'), bg=RAISED,
                      fg=FAINT, font=app.f_small).pack(side="right")
-            why = ("certain: only it has the _P suffix Unreal gives priority to"
+            why = (tr("certain: only it has the _P suffix Unreal gives priority to")
                    if c["sure"] else
-                   "likely: both are _P paks, so load order decides, and the "
-                   "name that sorts last is normally read first")
-            tk.Label(card, text=f"{c['winner']} wins  ({why})", bg=RAISED,
+                   tr("likely: both are _P paks, so load order decides, and the "
+                   "name that sorts last is normally read first"))
+            tk.Label(card, text=tr("{winner} wins  ({why})", winner=c['winner'], why=why), bg=RAISED,
                      fg=GOOD, font=app.f_small, anchor="w", justify="left",
                      wraplength=640).pack(fill="x", padx=12)
-            tk.Label(card, text="e.g. " + ",  ".join(e.split("/")[-1] for e in c["examples"]),
+            tk.Label(card, text=tr("e.g. {examples}", examples=",  ".join(e.split("/")[-1] for e in c["examples"])),
                      bg=RAISED, fg=FAINT, font=app.f_small, anchor="w",
                      wraplength=640).pack(fill="x", padx=12, pady=(0, 9))
 
         if conflicts["no_patch_suffix"]:
-            self.section("Content paks without the _P suffix",
+            self.section(tr("Content paks without the _P suffix"),
                          len(conflicts["no_patch_suffix"]))
-            self.note("Unreal reads paks ending in _P before the game's own files. "
+            self.note(tr("Unreal reads paks ending in _P before the game's own files. "
                       "These don't, so they can add new assets but probably can't "
                       "replace existing ones. Renaming to end in _P usually fixes a "
-                      "mod that seems to do nothing.")
+                      "mod that seems to do nothing."))
             for n in conflicts["no_patch_suffix"]:
-                self.note(f"•  {n}.pak", TEXT)
+                self.note(tr("•  {n_}.pak", n_=n), TEXT)
 
         clashes = sorted(keys["clashes"], key=lambda c: not c["live"])
-        self.section("Hotkeys claimed by more than one mod", len(clashes))
+        self.section(tr("Hotkeys claimed by more than one mod"), len(clashes))
         if not clashes:
-            self.note("None found.")
+            self.note(tr("None found."))
         for c in clashes:
             card = self.card()
             top = tk.Frame(card, bg=RAISED)
@@ -251,21 +252,22 @@ class ConflictsWindow(Window):
                      width=10, anchor="w").pack(side="left")
             tk.Label(top, text="  ·  ".join(c["mods"]), bg=RAISED, fg=DIM,
                      font=app.f_small).pack(side="left")
-            Pill(top, "all on" if c["live"] else f"{len(c['enabled'])} on",
+            Pill(top, tr("all on") if c["live"] else tr("{count} on", count=len(c['enabled'])),
                  WARN if c["live"] else FAINT, SURFACE, RAISED,
                  app.f_pill).pack(side="left", padx=8)
             for n in c["mods"]:
                 if configs.get(n):
                     from palmods_gui import ConfigWindow
-                    button(top, f"Change in {n}",
+                    button(top, tr("Change in {n_}", n_=n),
                            lambda nn=n: ConfigWindow(app, nn, configs[nn]),
                            "ghost", app.f_pill, (6, 2)).pack(side="right")
         if keys["unreadable"]:
-            self.note("Couldn't read the hotkeys of: " + ", ".join(keys["unreadable"])
-                      + ". They set keys in code, so clashes with them can't be checked.",
+            self.note(tr("Couldn't read the hotkeys of: {names}. They set keys in "
+                         "code, so clashes with them can't be checked.",
+                         names=", ".join(keys["unreadable"])),
                       pady=(8, 4))
 
-        self.section("Hotkeys by mod")
+        self.section(tr("Hotkeys by mod"))
         on = {e["name"] for e in scripts if e["on"]}
         for name, ks in sorted(keys["keys"].items()):
             row = tk.Frame(self.body, bg=SURFACE)
@@ -284,10 +286,10 @@ class LoadOrderWindow(Window):
     """Edit BPModLoaderMod's load_order.txt without hand-typing pak names."""
 
     def __init__(self, app):
-        super().__init__(app, "Blueprint load order",
-                         "Only LogicMods blueprint mods have a load order. Mods in "
+        super().__init__(app, tr("Blueprint load order"),
+                         tr("Only LogicMods blueprint mods have a load order. Mods in "
                          "the left list start first, top to bottom; everything "
-                         "else starts after them in random order.",
+                         "else starts after them in random order."),
                          size="760x520", scroll=False)
         self.paths = app._paths
         self.installed = [p["name"] for p in app._data["pak_mods"]
@@ -302,9 +304,9 @@ class LoadOrderWindow(Window):
         grid.columnconfigure(0, weight=1)
         grid.columnconfigure(2, weight=1)
         grid.rowconfigure(1, weight=1)
-        tk.Label(grid, text="LOAD FIRST, IN THIS ORDER", bg=SURFACE, fg=FAINT,
+        tk.Label(grid, text=tr("LOAD FIRST, IN THIS ORDER"), bg=SURFACE, fg=FAINT,
                  font=app.f_pill, anchor="w").grid(row=0, column=0, sticky="w")
-        tk.Label(grid, text="ANY ORDER", bg=SURFACE, fg=FAINT, font=app.f_pill,
+        tk.Label(grid, text=tr("ANY ORDER"), bg=SURFACE, fg=FAINT, font=app.f_pill,
                  anchor="w").grid(row=0, column=2, sticky="w")
         self.left = self._listbox(grid)
         self.left.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
@@ -314,19 +316,19 @@ class LoadOrderWindow(Window):
         mid = tk.Frame(grid, bg=SURFACE)
         mid.grid(row=1, column=1, padx=10)
         for text, cmd in (("↑", self._up), ("↓", self._down),
-                          ("← Add", self._add), ("Remove →", self._remove)):
+                          (tr("← Add"), self._add), (tr("Remove →"), self._remove)):
             button(mid, text, cmd, "quiet", app.f_small, (10, 5)).pack(fill="x", pady=3)
         self.left.bind("<Double-Button-1>", lambda _e: self._remove())
         self.right.bind("<Double-Button-1>", lambda _e: self._add())
 
-        self.save_btn = button(self.foot, "Save", self._save, "primary",
+        self.save_btn = button(self.foot, tr("Save"), self._save, "primary",
                                app.f_name, (20, 8))
         self.save_btn.pack(side="right")
-        button(self.foot, "Cancel", self.destroy, "quiet", app.f_small,
+        button(self.foot, tr("Cancel"), self.destroy, "quiet", app.f_small,
                (14, 8)).pack(side="right", padx=8)
         if not self.can_save:
             self.save_btn.config(state="disabled")
-            self.status.config(text="BPModLoaderMod isn't installed.", fg=WARN)
+            self.status.config(text=tr("BPModLoaderMod isn't installed."), fg=WARN)
         self._fill()
 
     def _listbox(self, parent):
@@ -337,8 +339,8 @@ class LoadOrderWindow(Window):
 
     def _label(self, name):
         if name not in self.installed:
-            return f"{name}   (not installed)"
-        return name if name in self.enabled else f"{name}   (off)"
+            return tr("{name}   (not installed)", name=name)
+        return name if name in self.enabled else tr("{name}   (off)", name=name)
 
     def _fill(self, keep=None):
         self.left.delete(0, "end")
@@ -351,7 +353,7 @@ class LoadOrderWindow(Window):
         if keep is not None and 0 <= keep < len(self.ordered):
             self.left.selection_set(keep)
         if not self.installed and not self.ordered:
-            self.status.config(text="No LogicMods blueprint mods installed.")
+            self.status.config(text=tr("No LogicMods blueprint mods installed."))
 
     def _sel(self, lb):
         s = lb.curselection()
@@ -387,28 +389,28 @@ class LoadOrderWindow(Window):
         except OSError as exc:
             messagebox.showerror(TITLE, str(exc), parent=self)
             return
-        self.app.flash(f"Load order saved ({len(self.ordered)} first). "
-                       f"Takes effect the next time you play.")
+        self.app.flash(tr("Load order saved ({count} first). "
+                       "Takes effect the next time you play.", count=len(self.ordered)))
         self.destroy()
 
 
 # ==========================================================================
 # save backups
 # ==========================================================================
-REASONS = {"auto": "Before a new mod setup", "manual": "Made by you",
-           "before restore": "Before a restore"}
+REASONS = {"auto": tr("Before a new mod setup"), "manual": tr("Made by you"),
+           "before restore": tr("Before a restore")}
 
 
 class BackupsWindow(Window):
     def __init__(self, app):
-        super().__init__(app, "Save backups", "", size="780x560")
+        super().__init__(app, tr("Save backups"), "", size="780x560")
         self.game = app._paths["game"]
         self.auto = tk.BooleanVar(value=palpaths.load_settings().get("auto_backup", True))
         checkbox(self.foot, self.auto, BG, app.f_small,
-                 "Back up automatically before launching a new mod setup",
+                 tr("Back up automatically before launching a new mod setup"),
                  lambda: palpaths.save_settings({"auto_backup": self.auto.get()})
                  ).pack(side="left", padx=(12, 0))
-        button(self.foot, "Back up now", self._backup, "primary", app.f_name,
+        button(self.foot, tr("Back up now"), self._backup, "primary", app.f_name,
                (18, 8)).pack(side="right")
         self._build()
 
@@ -416,8 +418,8 @@ class BackupsWindow(Window):
         self.clear()
         src = palsafety.save_dir(self.game)
         if src is None:
-            self.subtitle.config(text="Couldn't find this install's SaveGames folder. "
-                                      "Start the game and create a world first.")
+            self.subtitle.config(text=tr("Couldn't find this install's SaveGames folder. "
+                                      "Start the game and create a world first."))
         else:
             # The full path is long enough to wrap mid-folder; shorten the part
             # everyone shares.
@@ -425,12 +427,12 @@ class BackupsWindow(Window):
             shown = str(src)
             if local and shown.lower().startswith(local.lower()):
                 shown = "%LOCALAPPDATA%" + shown[len(local):]
-            self.subtitle.config(text=f"Worlds are copied from {shown}")
+            self.subtitle.config(text=tr("Worlds are copied from {shown}", shown=shown))
         backups = palsafety.list_backups(self.game)
-        self.section("Backups", len(backups))
+        self.section(tr("Backups"), len(backups))
         if not backups:
-            self.note("None yet. One is made automatically the first time you "
-                      "press Play with a mod setup you haven't played before.")
+            self.note(tr("None yet. One is made automatically the first time you "
+                      "press Play with a mod setup you haven't played before."))
         for b in backups:
             card = self.card()
             row = tk.Frame(card, bg=RAISED)
@@ -438,9 +440,9 @@ class BackupsWindow(Window):
             # Buttons first: a text column packed before them expands and
             # squeezes them to nothing ("Restore" was rendering as "sto").
             for text, cmd, kind in (
-                ("Delete", lambda bb=b: self._delete(bb), "ghost"),
-                ("Open", lambda bb=b: open_in_explorer(bb["path"]), "ghost"),
-                ("Restore", lambda bb=b: self._restore(bb), "quiet"),
+                (tr("Delete"), lambda bb=b: self._delete(bb), "ghost"),
+                (tr("Open"), lambda bb=b: open_in_explorer(bb["path"]), "ghost"),
+                (tr("Restore"), lambda bb=b: self._restore(bb), "quiet"),
             ):
                 button(row, text, cmd, kind, self.app.f_small, (10, 4)).pack(
                     side="right", padx=2)
@@ -460,32 +462,32 @@ class BackupsWindow(Window):
         except (OSError, FileNotFoundError) as exc:
             messagebox.showerror(TITLE, str(exc), parent=self)
             return
-        self.status.config(text=f"Backed up {human_size(meta['size'])}.", fg=GOOD)
+        self.status.config(text=tr("Backed up {human_size}.", human_size=human_size(meta['size'])), fg=GOOD)
         self._build()
 
     def _restore(self, b):
         if not messagebox.askyesno(
-                "Restore saves",
-                f"Replace your current saves with the backup from "
-                f"{friendly_time(b.get('when'))}?\n\nWhat's there now is backed "
-                f"up first, so this can be undone.", parent=self):
+                tr("Restore saves"),
+                tr("Replace your current saves with the backup from "
+                "{friendly_time}?\n\nWhat's there now is backed "
+                "up first, so this can be undone.", friendly_time=friendly_time(b.get('when'))), parent=self):
             return
         try:
             palsafety.restore_backup(self.game, b["id"])
         except (OSError, RuntimeError, FileNotFoundError) as exc:
             messagebox.showerror(TITLE, str(exc), parent=self)
             return
-        self.status.config(text="Restored. Your previous saves are the newest backup.",
+        self.status.config(text=tr("Restored. Your previous saves are the newest backup."),
                            fg=GOOD)
         self._build()
 
     def _delete(self, b):
-        if not messagebox.askyesno(TITLE, f"Move the backup from "
-                                   f"{friendly_time(b.get('when'))} to the Recycle Bin?",
+        if not messagebox.askyesno(TITLE, tr("Move the backup from "
+                                   "{friendly_time} to the Recycle Bin?", friendly_time=friendly_time(b.get('when'))),
                                    parent=self):
             return
         if not paltools.recycle([b["path"]]):
-            messagebox.showerror(TITLE, "Couldn't move it to the Recycle Bin.", parent=self)
+            messagebox.showerror(TITLE, tr("Couldn't move it to the Recycle Bin."), parent=self)
         self._build()
 
 
@@ -501,16 +503,16 @@ class GetWindow(Window):
 
     WHAT = {
         "ue4ss": {
-            "title": "Install UE4SS",
-            "blurb": ("UE4SS is the script loader that Lua mods, blueprint "
+            "title": tr("Install UE4SS"),
+            "blurb": (tr("UE4SS is the script loader that Lua mods, blueprint "
                       "mods and PalSchema all need. Palworld needs Okaetsu's "
-                      "build of it, not the official release."),
+                      "build of it, not the official release.")),
         },
         "palschema": {
-            "title": "Install PalSchema",
-            "blurb": ("PalSchema lets mods change items, Pals and recipes "
+            "title": tr("Install PalSchema"),
+            "blurb": (tr("PalSchema lets mods change items, Pals and recipes "
                       "with small JSON files instead of paks, so two mods "
-                      "changing the same table can both work. It needs UE4SS."),
+                      "changing the same table can both work. It needs UE4SS.")),
         },
     }
 
@@ -520,11 +522,11 @@ class GetWindow(Window):
         self.kind = kind
         self.rel = None
         self.q = queue.Queue()
-        self.go = button(self.foot, "Download and install", self._start,
+        self.go = button(self.foot, tr("Download and install"), self._start,
                          "primary", app.f_name, (18, 8))
         self.go.pack(side="right")
         self.go.config(state="disabled")
-        self.page_btn = button(self.foot, "Release page", self._open_page,
+        self.page_btn = button(self.foot, tr("Release page"), self._open_page,
                                "quiet", app.f_small, (12, 6))
         if ((app._data or {}).get("ue4ss") or {}).get("layout") == "workshop":
             self._show_workshop()
@@ -557,7 +559,7 @@ class GetWindow(Window):
         except (palget.GetError, palinstall.InstallError) as exc:
             self.q.put(("failed", str(exc)))
         except OSError as exc:
-            self.q.put(("failed", f"Could not write the files: {exc}"))
+            self.q.put(("failed", tr("Could not write the files: {exc}", exc=exc)))
 
     def _pump(self):
         """Background threads report here; only this thread touches widgets."""
@@ -570,9 +572,9 @@ class GetWindow(Window):
                 elif kind == "progress":
                     done, total = payload
                     self.status.config(
-                        text=f"Downloading   {human_size(done)} of "
-                             f"{human_size(total)}" if total else
-                             f"Downloading   {human_size(done)}")
+                        text=tr("Downloading   {human_size} of "
+                             "{human_size2}", human_size=human_size(done), human_size2=human_size(total)) if total else
+                             tr("Downloading   {human_size}", human_size=human_size(done)))
                 elif kind == "done":
                     self._show_done(payload)
                 elif kind == "failed":
@@ -586,24 +588,24 @@ class GetWindow(Window):
     def _show_workshop(self):
         """UE4SS here is Palworld's own, from the Steam Workshop."""
         self.clear()
-        self.section("This comes from the Steam Workshop here")
+        self.section(tr("This comes from the Steam Workshop here"))
         if self.kind == "ue4ss":
-            self.note("Palworld installs this UE4SS itself, from the Steam "
+            self.note(tr("Palworld installs this UE4SS itself, from the Steam "
                       "Workshop, and keeps it up to date. Installing another by "
                       "hand would load UE4SS twice, which can load mods twice "
-                      "or crash the game.", TEXT, pady=(2, 6))
+                      "or crash the game."), TEXT, pady=(2, 6))
         else:
             server = ((self.app._data or {}).get("workshop") or {}).get("server")
-            self.note("With UE4SS from the Steam Workshop, PalSchema comes from "
+            self.note(tr("With UE4SS from the Steam Workshop, PalSchema comes from "
                       "there too: subscribe to PalSchema on the Workshop, then "
-                      f"switch it on in {palworkshop.menu(server)}. Palworld "
-                      "keeps it up to date.", TEXT, pady=(2, 6))
+                      "switch it on in {menu}. Palworld "
+                      "keeps it up to date.", menu=palworkshop.menu(server)), TEXT, pady=(2, 6))
         self.status.config(text="", fg=DIM)
-        self.go.config(text="Close", state="normal", command=self.destroy)
+        self.go.config(text=tr("Close"), state="normal", command=self.destroy)
 
     def _show_looking(self):
         self.clear()
-        self.note("Asking GitHub what the current release is…", DIM,
+        self.note(tr("Asking GitHub what the current release is…"), DIM,
                   pady=(18, 4))
 
     def _show_ready(self):
@@ -620,19 +622,20 @@ class GetWindow(Window):
         except ValueError:
             where = str(dest)
 
-        self.section("What will be downloaded")
+        self.section(tr("What will be downloaded"))
         card = self.card()
-        for label, value in (
-                ("Release", f"{rel['name']}   ·   {palget.when(rel)}"),
-                ("File", rel["asset"]["name"]),
-                ("Size", human_size(rel["asset"]["size"])),
-                ("From", f"github.com/{rel['repo']}"),
-                ("Goes to", where),
-        ):
+        rows = ((tr("Release"), f"{rel['name']}   ·   {palget.when(rel)}"),
+                (tr("File"), rel["asset"]["name"]),
+                (tr("Size"), human_size(rel["asset"]["size"])),
+                (tr("From"), f"github.com/{rel['repo']}"),
+                (tr("Goes to"), where))
+        # Wide enough for the longest label in whatever language is in use.
+        label_width = max(9, max(len(lab) for lab, _ in rows) + 1)
+        for label, value in rows:
             row = tk.Frame(card, bg=RAISED)
             row.pack(fill="x", padx=12, pady=3)
             tk.Label(row, text=label, bg=RAISED, fg=FAINT,
-                     font=self.app.f_small, width=9, anchor="w").pack(side="left")
+                     font=self.app.f_small, width=label_width, anchor="w").pack(side="left")
             tk.Label(row, text=value, bg=RAISED, fg=TEXT, font=self.app.f_small,
                      anchor="w", justify="left", wraplength=460).pack(
                          side="left", fill="x", expand=True)
@@ -641,24 +644,24 @@ class GetWindow(Window):
         if self.kind == "ue4ss":
             ue = self.app._data["ue4ss"]
             if ue.get("from_workshop") or ue.get("workshop") not in (None, "none"):
-                self.note("Your Steam Workshop script mods won't run in this "
+                self.note(tr("Your Steam Workshop script mods won't run in this "
                           "UE4SS: they need the one from the Workshop, and "
-                          "running both can crash the game.", WARN,
+                          "running both can crash the game."), WARN,
                           pady=(10, 2), icon_name="alert")
             if ue["installed"]:
-                self.note("Your current UE4SS is kept as a folder named "
-                          "ue4ss.pmm-old-<date>, so you can go back to it.",
+                self.note(tr("Your current UE4SS is kept as a folder named "
+                          "ue4ss.pmm-old-<date>, so you can go back to it."),
                           DIM, pady=(10, 2), icon_name="undo")
-            self.note("Your mods carry over with their settings and stay on "
+            self.note(tr("Your mods carry over with their settings and stay on "
                       "or off as they are now. UE4SS's own mods, such as "
                       "BPModLoaderMod, are updated, but your load order is "
-                      "kept.", DIM, pady=(0 if ue["installed"] else 10, 2))
+                      "kept."), DIM, pady=(0 if ue["installed"] else 10, 2))
         else:
-            self.note("PalSchema installs like any other mod, into "
+            self.note(tr("PalSchema installs like any other mod, into "
                       "ue4ss\\Mods\\PalSchema, and can be switched off from "
-                      "the main list.", DIM, pady=(10, 2))
-        self.note("Downloaded from the author's own GitHub releases. This app "
-                  "does not host or bundle either project.", FAINT, pady=(6, 2))
+                      "the main list."), DIM, pady=(10, 2))
+        self.note(tr("Downloaded from the author's own GitHub releases. This app "
+                  "does not host or bundle either project."), FAINT, pady=(6, 2))
 
         self.page_btn.pack(side="right", padx=(0, 8))
         self.go.config(state="normal")
@@ -666,46 +669,47 @@ class GetWindow(Window):
 
     def _show_done(self, results):
         self.clear()
-        self.section("Installed")
+        self.section(tr("Installed"))
         for line in results:
             self.note(line, TEXT, pady=(2, 2), icon_name="check")
         if self.kind == "ue4ss":
-            self.note("Play once to check it loads. The session summary will "
-                      "say which mods started.", DIM, pady=(10, 2))
+            self.note(tr("Play once to check it loads. The session summary will "
+                      "say which mods started."), DIM, pady=(10, 2))
         self.status.config(text="", fg=DIM)
-        self.go.config(text="Close", state="normal", command=self.destroy)
+        self.go.config(text=tr("Close"), state="normal", command=self.destroy)
         self.app.reload(full=True)
-        self.app.flash(f"Installed {'UE4SS' if self.kind == 'ue4ss' else 'PalSchema'}")
+        self.app.flash(tr("Installed {value}", value='UE4SS' if self.kind == 'ue4ss' else 'PalSchema'))
 
     def _show_failed(self, message):
         self.clear()
-        self.section("That didn't work")
+        self.section(tr("That didn't work"))
         self.note(message, BAD, pady=(2, 6), icon_name="error")
-        self.note("You can still do it by hand: open the release page, "
-                  "download the zip, and " +
-                  (f"extract it into Pal\\Binaries\\"
-                   f"{self.app._paths['win64'].name}."
-                   if self.kind == "ue4ss" else
-                   "install it here like any other mod."), DIM, pady=(4, 2))
+        self.note(tr("You can still do it by hand: open the release page, "
+                     "download the zip, and extract it into Pal\\Binaries\\{folder}.",
+                     folder=self.app._paths['win64'].name)
+                  if self.kind == "ue4ss" else
+                  tr("You can still do it by hand: open the release page, "
+                     "download the zip, and install it here like any other mod."),
+                  DIM, pady=(4, 2))
         self.page_btn.pack(side="right", padx=(0, 8))
         self.status.config(text="", fg=DIM)
-        self.go.config(text="Try again", state="normal", command=self._retry)
+        self.go.config(text=tr("Try again"), state="normal", command=self._retry)
 
     # -- actions ---------------------------------------------------------
     def _retry(self):
-        self.go.config(text="Download and install", state="disabled",
+        self.go.config(text=tr("Download and install"), state="disabled",
                        command=self._start)
         self._show_looking()
         threading.Thread(target=self._look, daemon=True).start()
 
     def _start(self):
         if palsafety.game_running(self.app._paths["game"]):
-            messagebox.showwarning(TITLE, "Close Palworld first. Its files are "
-                                   "in use while it runs.", parent=self)
+            messagebox.showwarning(TITLE, tr("Close Palworld first. Its files are "
+                                   "in use while it runs."), parent=self)
             return
         self.go.config(state="disabled")
         self.page_btn.pack_forget()
-        self.status.config(text="Downloading…")
+        self.status.config(text=tr("Downloading…"))
         threading.Thread(target=self._fetch, daemon=True).start()
 
     def _open_page(self):
@@ -719,10 +723,10 @@ class GetWindow(Window):
 # ==========================================================================
 class CleanupWindow(Window):
     def __init__(self, app):
-        super().__init__(app, "Clean up leftovers",
-                         "Files that belong to no installed mod. Everything "
-                         "removed goes to the Recycle Bin.", size="820x560")
-        self.go = button(self.foot, "Move to Recycle Bin", self._clean, "primary",
+        super().__init__(app, tr("Clean up leftovers"),
+                         tr("Files that belong to no installed mod. Everything "
+                         "removed goes to the Recycle Bin."), size="820x560")
+        self.go = button(self.foot, tr("Move to Recycle Bin"), self._clean, "primary",
                          app.f_name, (18, 8))
         self.go.pack(side="right")
         self._build()
@@ -733,7 +737,7 @@ class CleanupWindow(Window):
         self.items = paltools.find_leftovers(paths, data)
         self.vars = []
         if not self.items:
-            self.note("Nothing to clean up.", TEXT, pady=(16, 4))
+            self.note(tr("Nothing to clean up."), TEXT, pady=(16, 4))
             self.go.config(state="disabled")
             self.status.config(text="")
             return
@@ -769,8 +773,8 @@ class CleanupWindow(Window):
 
     def _count(self):
         chosen = [it for it, v in zip(self.items, self.vars) if v.get()]
-        self.status.config(text=f"{len(chosen)} selected   ·   "
-                                f"{human_size(sum(i['size'] for i in chosen))}",
+        self.status.config(text=tr("{count} selected   ·   "
+                                "{human_size}", count=len(chosen), human_size=human_size(sum(i['size'] for i in chosen))),
                            fg=DIM)
         self.go.config(state="normal" if chosen else "disabled")
 
@@ -779,14 +783,14 @@ class CleanupWindow(Window):
         if not chosen:
             return
         if palsafety.game_running(self.app._paths["game"]):
-            messagebox.showwarning(TITLE, "Close Palworld first. Some of these "
-                                   "files may be in use.", parent=self)
+            messagebox.showwarning(TITLE, tr("Close Palworld first. Some of these "
+                                   "files may be in use."), parent=self)
             return
         if paltools.recycle(chosen):
-            self.app.flash(f"Moved {plural(len(chosen), 'leftover')} to the Recycle Bin")
+            self.app.flash(tr("Moved {leftovers} to the Recycle Bin", leftovers=plural(len(chosen), 'leftover')))
         else:
-            messagebox.showerror(TITLE, "Some items couldn't be moved to the "
-                                 "Recycle Bin.", parent=self)
+            messagebox.showerror(TITLE, tr("Some items couldn't be moved to the "
+                                 "Recycle Bin."), parent=self)
         self.app.reload()
         self._build()
 
@@ -798,27 +802,27 @@ def copy_modlist(app):
     doc = paltools.export_modlist(app._data)
     app.root.clipboard_clear()
     app.root.clipboard_append(paltools.modlist_text(doc))
-    app.flash(f"Copied a list of {plural(len(doc['mods']), 'mod')}. Paste it anywhere.")
+    app.flash(tr("Copied a list of {mods}. Paste it anywhere.", mods=plural(len(doc['mods']), 'mod')))
 
 
 def export_modlist(app):
     out = filedialog.asksaveasfilename(
-        title="Export modlist", defaultextension=".json",
+        title=tr("Export modlist"), defaultextension=".json",
         initialfile="palworld-modlist.json",
-        filetypes=[("EZ Pal Mod Manager modlist", "*.json")])
+        filetypes=[(tr("EZ Pal Mod Manager modlist"), "*.json")])
     if not out:
         return
     doc = paltools.export_modlist(app._data)
     Path(out).write_text(json.dumps(doc, indent=2) + "\n", "utf8")
-    app.flash(f"Exported {plural(len(doc['mods']), 'mod')}. Send the file to a friend "
-              f"to compare setups.")
+    app.flash(tr("Exported {mods}. Send the file to a friend "
+              "to compare setups.", mods=plural(len(doc['mods']), 'mod')))
 
 
 class CompareWindow(Window):
     """A friend's modlist against yours: what to download, turn on, turn off."""
 
     def __init__(self, app, doc, source):
-        super().__init__(app, "Compare modlists",
+        super().__init__(app, tr("Compare modlists"),
                          f"{Path(source).name}"
                          + (f"   ·   {doc['game']}" if doc.get("game") else "")
                          + (f"   ·   {doc['ue4ss']}" if doc.get("ue4ss") else ""),
@@ -826,46 +830,46 @@ class CompareWindow(Window):
         self.doc = doc
         self.result = paltools.compare_modlist(doc, app._data)
         r = self.result
-        stage = button(self.foot, "Match their setup", self._stage, "primary",
+        stage = button(self.foot, tr("Match their setup"), self._stage, "primary",
                        app.f_name, (18, 8))
         stage.pack(side="right")
         if not (r["turn_on"] or r["turn_off"]):
             stage.config(state="disabled")
-        self.status.config(text=f"{len(r['matched'])} of {len(r['want_on'])} "
-                                f"of their mods already on")
+        self.status.config(text=tr("{count} of {count2} "
+                                "of their mods already on", count=len(r['matched']), count2=len(r['want_on'])))
 
         mine_build = (app._data.get("build") or {}).get("label")
         if doc.get("game") and mine_build and doc["game"] != mine_build:
-            self.note(f"They're on {doc['game']}; you're on {mine_build}. "
-                      f"Mod versions may need to differ.", WARN, pady=(12, 0))
+            self.note(tr("They're on {game}; you're on {mine_build}. "
+                      "Mod versions may need to differ.", game=doc['game'], mine_build=mine_build), WARN, pady=(12, 0))
 
-        self.section("You need to install", len(r["missing"]))
+        self.section(tr("You need to install"), len(r["missing"]))
         if not r["missing"]:
-            self.note("Nothing. You have every mod they use.")
+            self.note(tr("Nothing. You have every mod they use."))
         for m in r["missing"]:
             card = self.card()
             row = tk.Frame(card, bg=RAISED)
             row.pack(fill="x", padx=12, pady=8)
             tk.Label(row, text=m.get("title") or m["name"], bg=RAISED, fg=TEXT,
                      font=app.f_name).pack(side="left")
-            Pill(row, m.get("kind", "mod"), DIM, SURFACE, RAISED,
+            Pill(row, tr(m.get("kind", "mod")), DIM, SURFACE, RAISED,
                  app.f_pill).pack(side="left", padx=8)
             if m.get("version"):
                 tk.Label(row, text=f"v{m['version']}", bg=RAISED, fg=FAINT,
                          font=app.f_small).pack(side="left")
             if palregistry.web_link(m.get("url")):
-                button(row, "Open page", lambda u=m["url"]: open_link(u),
+                button(row, tr("Open page"), lambda u=m["url"]: open_link(u),
                        "quiet", app.f_small, (10, 4)).pack(side="right")
 
-        for title, names in (("You have but is off", r["turn_on"]),
-                             ("You run but they don't", r["turn_off"])):
+        for title, names in ((tr("You have but is off"), r["turn_on"]),
+                             (tr("You run but they don't"), r["turn_off"])):
             self.section(title, len(names))
-            self.note(",  ".join(names) if names else "None.",
+            self.note(",  ".join(names) if names else tr("None."),
                       TEXT if names else FAINT)
         if r["versions"]:
-            self.section("Different versions", len(r["versions"]))
+            self.section(tr("Different versions"), len(r["versions"]))
             for name, theirs, mine in r["versions"]:
-                self.note(f"{name}:  theirs v{theirs},  yours v{mine}", TEXT)
+                self.note(tr("{name}:  theirs v{theirs},  yours v{mine}", name=name, theirs=theirs, mine=mine), TEXT)
 
     def _stage(self):
         app, r = self.app, self.result
@@ -878,15 +882,16 @@ class CompareWindow(Window):
                     app._set_row(mid, value)
                     staged += row["was"] != value
         app._recount()
-        app.status.config(text=f"{plural(staged, 'change')} ready to match their setup. "
-                               f"Press Apply changes to use "
-                               f"{'it' if staged == 1 else 'them'}.", fg=TEXT)
+        app.status.config(text=trn("{n} change ready to match their setup. Press "
+                                   "Apply changes to use it.",
+                                   "{n} changes ready to match their setup. Press "
+                                   "Apply changes to use them.", staged), fg=TEXT)
         self.destroy()
 
 
 def compare_modlist(app):
-    src = filedialog.askopenfilename(title="Open a friend's modlist",
-                                     filetypes=[("EZ Pal Mod Manager modlist", "*.json")])
+    src = filedialog.askopenfilename(title=tr("Open a friend's modlist"),
+                                     filetypes=[(tr("EZ Pal Mod Manager modlist"), "*.json")])
     if not src:
         return
     try:
@@ -931,37 +936,37 @@ class SessionWindow(Window):
         regressed = dict(regressed, **{w["title"]: regressed[w["name"]]
                                        for w in workshop if w["name"] in regressed})
 
-        head = "Everything you had on loaded." if not (failed or missing) else \
-            f"{plural(len(failed) + len(missing), 'mod')} didn't load."
-        when = f"Session of about {minutes} min   ·   " if minutes else ""
-        super().__init__(app, "Play session ended",
+        head = tr("Everything you had on loaded.") if not (failed or missing) else \
+            tr("{mods} didn't load.", mods=plural(len(failed) + len(missing), 'mod'))
+        when = tr("Session of about {minutes} min   ·   ", minutes=minutes) if minutes else ""
+        super().__init__(app, tr("Play session ended"),
                          f"{when}{data['patch']['build']}   ·   {head}",
                          size="660x520")
         if failed or missing:
-            button(self.foot, "Show problems", self._problems, "primary",
+            button(self.foot, tr("Show problems"), self._problems, "primary",
                    app.f_name, (18, 8)).pack(side="right")
-        button(self.foot, "UE4SS log", lambda: LogWindow(app), "quiet",
+        button(self.foot, tr("UE4SS log"), lambda: LogWindow(app), "quiet",
                app.f_small, (12, 8)).pack(side="right", padx=8)
 
         if failed:
-            self.section("Failed", len(failed))
+            self.section(tr("Failed"), len(failed))
             for name, why in failed:
                 self.note(name, BAD, pady=(0, 0), icon_name="error")
                 self.note(why, DIM, pady=(0, 8))
         if missing:
-            self.section("On, but didn't start", len(missing))
+            self.section(tr("On, but didn't start"), len(missing))
             for name in missing:
-                note = (f": worked on {regressed[name]}, not since the update"
+                note = (tr(": worked on {value}, not since the update", value=regressed[name])
                         if name in regressed else "")
                 self.note(f"{name}{note}", WARN, icon_name="alert")
-        self.section("Loaded", len(loaded))
-        self.note(",  ".join(loaded) if loaded else "No UE4SS or blueprint mods "
-                  "were on.", GOOD if loaded else FAINT,
+        self.section(tr("Loaded"), len(loaded))
+        self.note(",  ".join(loaded) if loaded else tr("No UE4SS or blueprint mods "
+                  "were on."), GOOD if loaded else FAINT,
                   icon_name="check" if loaded else None)
         if content:
-            self.section("Content paks", len(content))
-            self.note("These never write to the log, so whether they worked can "
-                      "only be seen in game: " + ",  ".join(content))
+            self.section(tr("Content paks"), len(content))
+            self.note(tr("These never write to the log, so whether they worked can "
+                      "only be seen in game: ") + ",  ".join(content))
 
     def _problems(self):
         self.app._set_tab("Problems")

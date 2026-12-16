@@ -47,13 +47,16 @@ check.section("banners")
 banners = [w.winfo_children()[-1].cget("text") for w in app.warnbox.winfo_children()]
 check("game update banner", any("Palworld updated to build 2000" in b for b in banners), banners)
 check("conflict + hotkey banner",
-      any("replace the same game files" in b and "F6" in b for b in banners), banners)
+      any("the same game files" in b and "F6" in b for b in banners), banners)
 states = {e["name"]: e["state"] for e in app._entries_cache}
 check("mods show 'worked before update'", states["FastTravel"] == "worked before update", states)
 notes = {e["name"]: e["note"] for e in app._entries_cache}
-check("hotkey note on both mods", "F6, F7 also bound by PalInsightSettings" in notes["BaseDoorControl"],
+check("hotkey note on both mods",
+      "F6 and F7 are also used by PalInsightSettings" in notes["BaseDoorControl"],
       notes["BaseDoorControl"])
-check("conflict loser noted", "zzOutfit_P overrides" in notes["Misty_P"], notes["Misty_P"])
+check("conflict loser noted",
+      "uses zzOutfit_P's version, so this mod may not fully work" in notes["Misty_P"],
+      notes["Misty_P"])
 waiting = len(app._data["patch"]["unverified"])
 check("the update banner counts in words",
       waiting > 1 and any(f"{waiting} mods haven't loaded" in b for b in banners), banners)

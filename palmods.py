@@ -29,6 +29,7 @@ from pathlib import Path
 import palpaths
 import palregistry
 import palworkshop
+from pallang import tr, trn
 
 HERE = palpaths.data_dir()          # writable; never the frozen temp folder
 
@@ -44,9 +45,9 @@ def game_root():
 ANSI = re.compile(r"\x1b?\[\d{1,2}m")
 # UE4SS DLL-mod load failures report a raw Win32 error code.
 WIN32_ERRORS = {
-    0x7E: "ERROR_MOD_NOT_FOUND - a dependency DLL is missing",
-    0x7F: "ERROR_PROC_NOT_FOUND - built against a different UE4SS ABI",
-    0xC1: "ERROR_BAD_EXE_FORMAT - wrong architecture (32/64-bit)",
+    0x7E: tr("another file it needs is missing"),
+    0x7F: tr("it was made for a different version of UE4SS"),
+    0xC1: tr("it's built for 32-bit Windows, and Palworld is 64-bit"),
 }
 
 
@@ -192,7 +193,7 @@ def ue4ss_status(paths, log=None):
 
     if not (nested or flat):
         st["state"] = "missing"
-        st["summary"] = "UE4SS not installed"
+        st["summary"] = tr("UE4SS not installed")
         scripts = [it["title"] for it in ws.get("items", [])
                    if it["listed"] and {"Lua", "PalSchema"} & set(it["types"])]
         if scripts and ws["settings"]["global_on"]:
@@ -200,49 +201,53 @@ def ue4ss_status(paths, log=None):
             # the game puts them in its folder. One installed by hand runs
             # mods from elsewhere, and both together is a crash waiting.
             st["from_workshop"] = True
-            how = ("Put it in this server's Workshop folder, and add "
-                   "ActiveModList=UE4SS to its Mods\\PalModSettings.ini."
+            how = (tr("Put it in this server's Workshop folder, and add "
+                   "ActiveModList=UE4SS to its Mods\\PalModSettings.ini.")
                    if ws["server"] else
-                   "Subscribe to it there, then switch it on in "
-                   f"{palworkshop.menu()}.")
+                   tr("Subscribe to it there, then switch it on in "
+                   "{menu}.", menu=palworkshop.menu()))
             st["problems"].append(
-                "UE4SS isn't installed, and your Steam Workshop script mods "
-                f"({', '.join(scripts[:3])}{' and more' if len(scripts) > 3 else ''}) "
-                f"need the UE4SS from the Workshop. {how}")
+                (tr("UE4SS isn't installed, and your Steam Workshop script mods "
+                    "({names} and more) need the UE4SS from the Workshop. {how}",
+                    names=', '.join(scripts[:3]), how=how)
+                 if len(scripts) > 3 else
+                 tr("UE4SS isn't installed, and your Steam Workshop script mods "
+                    "({names}) need the UE4SS from the Workshop. {how}",
+                    names=', '.join(scripts[:3]), how=how)))
         else:
             st["problems"].append(
-                "UE4SS isn't installed, so UE4SS mods and LogicMods blueprint mods "
-                "won't load. Content paks in ~mods work without it.")
+                tr("UE4SS isn't installed, so UE4SS mods and LogicMods blueprint mods "
+                "won't load. Content paks in ~mods work without it."))
         if proxy:
             st["problems"].append(
-                f"{proxy} is still in {win64.name} without UE4SS.dll -- leftovers "
-                f"from a removed or half-finished install.")
+                tr("{proxy} is still in {name} without UE4SS.dll -- leftovers "
+                "from a removed or half-finished install.", proxy=proxy, name=win64.name))
         return st
 
     st["layout"] = "experimental" if nested else "flat"
     if nested and flat:
         st["state"] = "conflict"
         st["problems"].append(
-            f"Two UE4SS installs: UE4SS.dll is in both {win64.name} and "
-            f"{win64.name}\\ue4ss. "
-            "Only one can load. Repair parks the flat copy.")
+            tr("Two UE4SS installs: UE4SS.dll is in both {name} and "
+            "{name}\\ue4ss. "
+            "Only one can load. Repair parks the flat copy.", name=win64.name))
     if not proxy:
         st["state"] = "broken"
         st["problems"].append(
-            "UE4SS.dll is present but dwmapi.dll is missing, so the game never "
-            "loads UE4SS. Reinstall UE4SS.")
+            tr("UE4SS.dll is present but dwmapi.dll is missing, so the game never "
+            "loads UE4SS. Reinstall UE4SS."))
     if nested and not (win64 / "ue4ss" / "MemberVariableLayout.ini").is_file():
         st["state"] = "warn" if st["state"] == "ok" else st["state"]
         st["problems"].append(
-            "ue4ss\\MemberVariableLayout.ini is missing. The Palworld "
+            tr("ue4ss\\MemberVariableLayout.ini is missing. The Palworld "
             "experimental build ships with it; mods that read game data can "
-            "fail without it.")
+            "fail without it."))
     if flat and not nested:
         st["state"] = "warn" if st["state"] == "ok" else st["state"]
         st["problems"].append(
-            "This is the flat (official 3.0.1 or older) UE4SS. Most current "
+            tr("This is the flat (official 3.0.1 or older) UE4SS. Most current "
             "Palworld mods need the experimental-palworld build, which "
-            f"installs into {win64.name}\\ue4ss.")
+            "installs into {name}\\ue4ss.", name=win64.name))
 
     if ws.get("runs"):
         # Pocketpair: a UE4SS installed by hand alongside the Workshop's "may
@@ -252,57 +257,57 @@ def ue4ss_status(paths, log=None):
         st["problems"].insert(0, TWICE)
         st["problems"].append(_twice_how(ws["server"]))
 
-    bits = [f"UE4SS {version}" if version else "UE4SS",
-            f"{st['layout']} layout"]
+    bits = [tr("UE4SS {version}", version=version) if version else "UE4SS",
+            tr("{layout} layout", layout=st['layout'])]
     if not st["ran"]:
-        bits.append("not run yet")
+        bits.append(tr("not run yet"))
     st["summary"] = " · ".join(bits)
     return st
 
 
-TWICE = ("UE4SS is set up twice: by hand in Pal\\Binaries\\Win64, and from the "
+TWICE = (tr("UE4SS is set up twice: by hand in Pal\\Binaries\\Win64, and from the "
          "Steam Workshop. Palworld loads both, which can load mods twice or "
-         "crash the game. Keep one.")
+         "crash the game. Keep one."))
 
 
 def _twice_how(server):
-    off = ("take ActiveModList=UE4SS out of this server's Mods\\PalModSettings.ini"
+    off = (tr("take ActiveModList=UE4SS out of this server's Mods\\PalModSettings.ini")
            if server else
-           f"switch UE4SS off in {palworkshop.menu()}")
-    return (f"To keep the one in Win64, {off}; Workshop script mods only run in "
-            f"the Workshop's, so they stop too. To keep the Workshop's, move any "
-            f"mods you want from Win64\\ue4ss\\Mods into "
-            f"Mods\\NativeMods\\UE4SS\\Mods, then delete dwmapi.dll and the "
-            f"ue4ss folder from Win64.")
+           tr("switch UE4SS off in {menu}", menu=palworkshop.menu()))
+    return (tr("To keep the one in Win64, {off}; Workshop script mods only run in "
+            "the Workshop's, so they stop too. To keep the Workshop's, move any "
+            "mods you want from Win64\\ue4ss\\Mods into "
+            "Mods\\NativeMods\\UE4SS\\Mods, then delete dwmapi.dll and the "
+            "ue4ss folder from Win64.", off=off))
 
 
 def _workshop_status(st, ws):
     """ue4ss_status() for the UE4SS that Palworld installs from the Workshop."""
     state = ws["ue4ss"]
     st["installed"], st["layout"] = True, "workshop"
-    where = "UE4SS from the Steam Workshop"
+    where = tr("UE4SS from the Steam Workshop")
     menu = palworkshop.menu(ws["server"])
     if state == palworkshop.MODS_OFF:
         st["state"] = "warn"
         st["problems"].append(
-            f"Mods are switched off in {menu}, so {where} won't load, and nor "
-            f"will mods that need it.")
+            tr("Mods are switched off in {menu}, so {where} won't load, and nor "
+            "will mods that need it.", menu=menu, where=where))
     elif state == palworkshop.SWITCHED_OFF:
         st["state"] = "warn"
         st["problems"].append(
-            f"{where} is switched off in {menu}, so mods that need it won't load.")
+            tr("{where} is switched off in {menu}, so mods that need it won't load.", where=where, menu=menu))
     elif state == palworkshop.NO_DLL:
         st["state"] = "broken"
         st["problems"].append(
-            f"{where} is switched on, but its UE4SS.dll is missing from "
-            f"Mods\\NativeMods\\UE4SS, so it won't load, and nor will mods "
-            f"that need it.")
+            tr("{where} is switched on, but its UE4SS.dll is missing from "
+            "Mods\\NativeMods\\UE4SS, so it won't load, and nor will mods "
+            "that need it.", where=where))
     version = st["version"]
-    bits = [f"UE4SS {version} from the Steam Workshop" if version else where]
+    bits = [tr("UE4SS {version} from the Steam Workshop", version=version) if version else where]
     if state == palworkshop.PENDING:
-        bits.append("installs when Palworld next starts")
+        bits.append(tr("installs when Palworld next starts"))
     elif not st["ran"] and state == palworkshop.RUNS:
-        bits.append("not run yet")
+        bits.append(tr("not run yet"))
     st["summary"] = " · ".join(bits)
     return st
 
@@ -405,7 +410,30 @@ def read_pak(path):
     return info
 
 
-def classify_pak(pak):
+ASSET_RE = re.compile(r"\.(uasset|umap)$", re.I)
+
+
+def read_utoc(path):
+    """What an IoStore .utoc says about the assets it holds, or None.
+
+    UE5 mods often ship as .pak + .ucas + .utoc. Their assets, ModActor
+    included, are then listed in the .utoc's directory index, not the .pak,
+    which may hold nothing but an asset registry. The index keeps names as
+    plain strings, so finding them needs no full parse. An encrypted index
+    shows none, and then nothing is known.
+    """
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return None
+    if re.search(rb"ModActor[\w-]*\.uasset", raw, re.I):
+        return {"modactor": True}
+    if re.search(rb"[\w-]\.(uasset|umap)", raw, re.I):
+        return {"modactor": False}
+    return None
+
+
+def classify_pak(pak, utoc=None):
     """Decide whether a pak is a blueprint mod (LogicMods) or content (~mods).
 
     The only reliable blueprint signature is a ModActor asset -- that is what
@@ -414,8 +442,13 @@ def classify_pak(pak):
     /Game/Mods/<author>/..., and treating that as a blueprint told people to
     move working mods out of the folder where they belong.
 
+    `utoc` is read_utoc() of the pak's IoStore companion, if it has one.
+
     Returns (None, ...) when undetermined, so an unreadable pak is never
-    reported as misplaced.
+    reported as misplaced. A pak whose index lists no assets at all is
+    undetermined too: its assets are somewhere we did not look (an IoStore
+    .ucas), and calling it a content pak told people to move working
+    blueprint mods out of LogicMods.
     """
     mount = (pak.get("mount") or "").replace("\\", "/")
     files = [f.replace("\\", "/") for f in pak.get("files", [])]
@@ -424,21 +457,40 @@ def classify_pak(pak):
         re.search(r"(^|/)ModActor[\w-]*\.uasset$", f, re.I) for f in files)
     mounts_as_mod = bool(re.search(r"/Content/Mods/[^/]+/?$", mount))
 
-    if has_modactor or mounts_as_mod:
-        return "LogicMods", "blueprint mod (ModActor)"
+    if has_modactor or mounts_as_mod or (utoc and utoc["modactor"]):
+        return "LogicMods", tr("blueprint mod (ModActor)")
+    if any(ASSET_RE.search(f) for f in files) or utoc:
+        return "~mods", tr("content pak (asset override)")
     if not mount and not files:
-        return None, "could not read index"
-    return "~mods", "content pak (asset override)"
+        return None, tr("could not read index")
+    return None, tr("assets not listed in the .pak")
 
 
 # --------------------------------------------------------------------------
 # UE4SS.log parsing -- last run only
 # --------------------------------------------------------------------------
+BP_FAILURES = (
+    (r"Could not load mod '([^']+)' because it has no asset path",
+     tr("BPModLoaderMod couldn't load it: it doesn't say which blueprint to start.")),
+    (r"ModClass for '([^']+)' is not valid",
+     tr("The game couldn't find the blueprint inside it. It may be made for an "
+     "older version of Palworld, or it isn't a LogicMods mod.")),
+    (r"World is not valid for '([^']+)'",
+     tr("BPModLoaderMod tried to start it before the game world was ready.")),
+    (r"Actor for mod '([^']+)' is not valid",
+     tr("The game found it but couldn't start it. It may be made for an older "
+     "version of Palworld.")),
+)
+
+
 def parse_log(path):
     out = {
         "found": False, "ue4ss_version": None, "engine": None, "when": None,
         "started": {}, "disabled": [], "bp_mods": [], "failures": [],
         "mod_list": None,       # which list UE4SS read: "mods.txt" / "mods.json"
+        # BPModLoaderMod: whether it wrote anything at all last run, and why
+        # a LogicMods mod it tried didn't load ({name: plain reason}).
+        "bp_ran": False, "bp_failed": {},
     }
     if not path.is_file():
         return out
@@ -467,8 +519,19 @@ def parse_log(path):
             out["started"].setdefault(m.group(1), None)
         if m := re.search(r"Mod '([^']+)' disabled in mods\.txt", ln):
             out["disabled"].append(m.group(1))
+        # BPModLoaderMod lists each LogicMods mod it found ("Name == X"),
+        # then announces each load ("Loading mod: X", or with a priority),
+        # and says when one fails.
+        if "[BPModLoaderMod]" in ln:
+            out["bp_ran"] = True
         if m := re.search(r"BPModLoaderMod\]\s+Name == (\S+)", ln):
             out["bp_mods"].append(m.group(1))
+        if m := re.search(r"BPModLoaderMod\]\s+Loading mod(?: \[Priority: #-?\d+\])?: (\S+)", ln):
+            if m.group(1) not in out["bp_mods"]:
+                out["bp_mods"].append(m.group(1))
+        for pat, why in BP_FAILURES:
+            if m := re.search(pat, ln):
+                out["bp_failed"].setdefault(m.group(1), why)
 
         # Version strings the mods print themselves, e.g. "PalMiniMap 2.3.6 loaded"
         if m := re.search(r"\[(\w+)[ /]v?(\d+\.\d+[\w.]*)\]", ln):
@@ -483,22 +546,28 @@ def parse_log(path):
             code = int(m.group(3), 16)
             out["failures"].append({
                 "mod": m.group(2), "kind": "dll",
-                "detail": f"DLL rejected ({m.group(3)}): "
-                          f"{WIN32_ERRORS.get(code, 'unknown Win32 error')}",
+                "detail": tr("Windows wouldn't load its DLL: "
+                          "{reason} "
+                          "(error {code}). Check for a newer version of "
+                          "this mod.", reason=WIN32_ERRORS.get(code, tr('for a reason Windows did not say')), code=m.group(3)),
             })
         if m := re.search(r"lua_pcall returned \S+ => .*?[\\/]([\w.]+\.lua):(\d+): (.+)", ln):
             out["failures"].append({
                 "mod": "?", "kind": "lua",
-                "detail": f"Lua error in {m.group(1)}:{m.group(2)} -- {m.group(3)}",
+                "detail": tr("Its script hit an error and stopped ({file}, "
+                          "line {line}: {error}). Check for a newer "
+                          "version, or report this to the mod's author.", file=m.group(1), line=m.group(2), error=m.group(3)),
             })
         if m := re.search(r"\[(\w+)\].*cannot open config file \(([^)]+)\)", ln):
             out["failures"].append({
                 "mod": m.group(1), "kind": "config",
-                "detail": f"config not found at {m.group(2)}",
+                "detail": tr("Its settings file is missing: {file}. "
+                          "Reinstalling the mod should put it back.", file=m.group(2)),
             })
         if m := re.search(r"Was unable to install mod '([^']+)'", ln):
             out["failures"].append({
-                "mod": m.group(1), "kind": "install", "detail": "mod could not be installed",
+                "mod": m.group(1), "kind": "install",
+                "detail": tr("UE4SS couldn't start it. Reinstalling the mod may help."),
             })
 
     # Attribute anonymous Lua errors to a mod by matching the script path.
@@ -687,11 +756,11 @@ def restore_base_archive(paths):
             else p.name
         dest = home / name
         if dest.exists():
-            done.append(f"Kept {p} where it is: {name} is already in "
-                        f"Pal\\Content\\Paks.")
+            done.append(tr("Kept {p} where it is: {name} is already in "
+                        "Pal\\Content\\Paks.", p=p, name=name))
             continue
         p.rename(dest)
-        done.append(f"Put {name} back in Pal\\Content\\Paks.")
+        done.append(tr("Put {name} back in Pal\\Content\\Paks.", name=name))
     return done
 
 
@@ -714,8 +783,18 @@ def scan_paks(paths, log, bp_mods=None):
                     and workshop_owns(paths, "logic", p.name.split(".pak")[0]):
                 continue
             info = read_pak(p)
-            expected, desc = classify_pak(info)
             stem = p.name.split(".pak")[0]
+            utoc = folder / f"{stem}.utoc"
+            expected, desc = classify_pak(
+                info, read_utoc(utoc) if utoc.is_file() else None)
+            seen = stem in bp_mods or any(stem.lower() in b.lower() for b in bp_mods)
+            failure = (log.get("bp_failed") or {}).get(stem)
+            loaded = seen and not failure
+            # BPModLoaderMod only looks in LogicMods, so one it picked up
+            # there is a blueprint mod in the right place, whatever its index
+            # seemed to say.
+            if seen and label == "LogicMods":
+                expected, desc = "LogicMods", tr("blueprint mod (started by BPModLoaderMod)")
             out.append({
                 "name": stem, "file": p.name, "folder": label, "disabled": disabled,
                 "expected_folder": expected, "type": desc,
@@ -725,8 +804,8 @@ def scan_paks(paths, log, bp_mods=None):
                 "files": info.get("files", []),
                 "misplaced": (not disabled) and expected is not None and expected != label,
                 # Only LogicMods blueprint mods announce themselves in the log.
-                "loaded": stem in bp_mods or any(
-                    stem.lower() in b.lower() for b in bp_mods),
+                "loaded": loaded,
+                "bp_failure": failure,
                 "path": str(p),
             })
     return out
@@ -810,15 +889,15 @@ def _runtime_note(ws, manual):
     """Why a Workshop script mod can't start here, given the Workshop UE4SS."""
     state = ws["ue4ss"]
     if state == palworkshop.SWITCHED_OFF:
-        return ("needs UE4SS from the Steam Workshop, which is switched off "
-                f"in {palworkshop.menu(ws['server'], short=True)}")
+        return (tr("needs UE4SS from the Steam Workshop, which is switched off "
+                "in {menu}", menu=palworkshop.menu(ws['server'], short=True)))
     if state == palworkshop.NO_DLL:
-        return ("needs UE4SS from the Steam Workshop, and its UE4SS.dll is "
-                "missing")
+        return (tr("needs UE4SS from the Steam Workshop, and its UE4SS.dll is "
+                "missing"))
     if manual:
-        return ("runs only in UE4SS from the Steam Workshop, and yours is "
-                "installed by hand")
-    return "needs UE4SS from the Steam Workshop"
+        return (tr("runs only in UE4SS from the Steam Workshop, and yours is "
+                "installed by hand"))
+    return tr("needs UE4SS from the Steam Workshop")
 
 
 def scan_workshop(paths, log, workshop_log, ue4ss):
@@ -883,13 +962,13 @@ def scan_workshop(paths, log, workshop_log, ue4ss):
         if {"Lua", "PalSchema"} & set(types) and not ws["runs"]:
             rec["needs"] = _runtime_note(ws, manual)
         elif "LogicMods" in types and not (ws["runs"] or manual):
-            rec["needs"] = "needs UE4SS"
+            rec["needs"] = tr("needs UE4SS")
         elif "UE4SS" in types and ws["ue4ss"] == palworkshop.NO_DLL:
-            rec["needs"] = ("its UE4SS.dll is missing from "
-                            "Mods\\NativeMods\\UE4SS, so it can't load")
+            rec["needs"] = (tr("its UE4SS.dll is missing from "
+                            "Mods\\NativeMods\\UE4SS, so it can't load"))
         elif "PalSchema" in types and not schema_core:
             # Its files go into PalSchema's own folder, for PalSchema to read.
-            rec["needs"] = "needs PalSchema, from the Steam Workshop"
+            rec["needs"] = tr("needs PalSchema, from the Steam Workshop")
         for dep in it["deps"]:
             if rec["needs"] and dep.casefold() in ("ue4ss", "palschema"):
                 continue                      # the note above says it
@@ -1120,13 +1199,13 @@ def _toggle_workshop(paths, name, on):
     if not item["switchable"]:
         server = paths["workshop"]["server"]
         raise PermissionError(
-            f"'{item['title']}' has a package name the game's uploader doesn't "
-            f"allow, so switching it is left to {palworkshop.menu(server)}.")
+            tr("'{title}' has a package name the game's uploader doesn't "
+            "allow, so switching it is left to {menu}.", title=item['title'], menu=palworkshop.menu(server)))
     import palsafety          # imports this module; kept local to avoid a cycle
     if palsafety.game_running(paths["game"]):
         raise PermissionError(
-            "Close Palworld first: it keeps its own Workshop mod list while it "
-            "runs, and may save that over this change when it exits.")
+            tr("Close Palworld first: it keeps its own Workshop mod list while it "
+            "runs, and may save that over this change when it exits."))
     palworkshop.set_active(paths["game"], item["package"], on)
     return (f"Workshop mod '{item['title']}' -> {'enabled' if on else 'disabled'} "
             f"(applies next launch)")
@@ -1278,9 +1357,9 @@ def load_config(path):
         try:
             data = json.loads(path.read_text("utf8", "replace"))
         except ValueError as exc:
-            return {"kind": "error", "error": f"invalid JSON: {exc}", "fields": []}
+            return {"kind": "error", "error": tr("invalid JSON: {exc}", exc=exc), "fields": []}
         if not isinstance(data, dict):
-            return {"kind": "error", "error": "JSON root is not an object", "fields": []}
+            return {"kind": "error", "error": tr("JSON root is not an object"), "fields": []}
         fields = []
         for k, v in data.items():
             if isinstance(v, bool):
@@ -1322,7 +1401,7 @@ def save_config(path, updates):
     """
     path = Path(path)
     if not updates:
-        return "No changes."
+        return tr("No changes.")
     backup = palpaths.backup_of(path)
     kind = config_kind(path)
 
@@ -1330,7 +1409,7 @@ def save_config(path, updates):
         data = json.loads(path.read_text("utf8", "replace"))
         data.update(updates)
         palpaths.write_json(path, data)
-        return f"Saved {len(updates)} setting(s); backup at {backup.name}"
+        return tr("Saved {count} setting(s); backup at {name}", count=len(updates), name=backup.name)
 
     lines = path.read_text("utf8", "replace").splitlines(keepends=True)
     for idx, new in updates.items():
@@ -1345,7 +1424,7 @@ def save_config(path, updates):
         eol = "\n" if lines[i].endswith("\n") else ""
         lines[i] = f"{m.group(1)}{m.group(2)}{m.group(3)}{new}{m.group(5)}{eol}"
     palpaths.write_text(path, "".join(lines))
-    return f"Saved {len(updates)} setting(s); backup at {backup.name}"
+    return tr("Saved {count} setting(s); backup at {name}", count=len(updates), name=backup.name)
 
 
 def snapshot(paths):
@@ -1630,11 +1709,11 @@ def doctor(fix=False):
         return [], []
 
     if ref.is_file() and sha(win64 / "dwmapi.dll") != sha(ref):
-        issues.append("dwmapi.dll does not match the experimental build "
-                      "-- the wrong UE4SS is loading")
+        issues.append(tr("dwmapi.dll does not match the experimental build "
+                      "-- the wrong UE4SS is loading"))
         if fix:
             shutil.copy2(ref, win64 / "dwmapi.dll")
-            actions.append("restored dwmapi.dll from reference/")
+            actions.append(tr("restored dwmapi.dll from reference/"))
 
     flat_mods = win64 / "Mods"
     # UE4SS recreates an empty Win64\Mods on startup; only a populated one is a
@@ -1644,14 +1723,14 @@ def doctor(fix=False):
         ours = ({d.name for d in nested_mods.iterdir() if d.is_dir()}
                 if nested_mods.is_dir() else set())
         strays = [d for d in flat_mods.iterdir() if d.is_dir() and d.name not in ours]
-        issues.append(f"flat {win64.name}\\Mods has {len(list(flat_mods.iterdir()))} entries"
-                      + (f"; {len(strays)} not in ue4ss\\Mods" if strays else ""))
+        issues.append(tr("flat {name}\\Mods has {count} entries", name=win64.name, count=len(list(flat_mods.iterdir())))
+                      + (tr("; {count} not in ue4ss\\Mods", count=len(strays)) if strays else ""))
         if fix:
             for d in strays:
                 shutil.copytree(d, win64 / "ue4ss" / "Mods" / d.name, dirs_exist_ok=True)
-                actions.append(f"rescued {d.name} -> ue4ss\\Mods")
+                actions.append(tr("rescued {name} -> ue4ss\\Mods", name=d.name))
             flat_mods.rename(win64 / "Mods.flat-bak")
-            actions.append(f"parked {win64.name}\\Mods as Mods.flat-bak")
+            actions.append(tr("parked {name}\\Mods as Mods.flat-bak", name=win64.name))
 
     if fix:
         _doctor_cache.clear()
@@ -1659,10 +1738,10 @@ def doctor(fix=False):
     for name in ("UE4SS.dll", "UE4SS-settings.ini", "UE4SS.log"):
         p = win64 / name
         if p.is_file():
-            issues.append(f"stray flat-layout {name}")
+            issues.append(tr("stray flat-layout {name}", name=name))
             if fix:
                 p.replace(win64 / (name + ".bak"))
-                actions.append(f"parked {name} as {name}.bak")
+                actions.append(tr("parked {name} as {name}.bak", name=name))
     return issues, actions
 
 

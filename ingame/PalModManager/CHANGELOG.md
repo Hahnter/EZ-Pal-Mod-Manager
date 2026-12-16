@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.2.0
+
+**Language files**
+
+- The app now comes in Chinese (Simplified), Japanese, Korean, Russian,
+  Spanish, Portuguese (Brazil), German and French as well as English. These
+  are early drafts not yet checked by native speakers. If a line reads
+  wrong, fix it with Help translate and send the file in.
+- The app can now be translated. All its text comes from a language file.
+  English stays built in.
+- A globe button at the top shows the language in use. Click it to pick
+  another; the app restarts in it.
+- The first time the app starts with a translation available, it asks which
+  language you want. If Windows is set to a language there's a translation
+  for, the app starts in it.
+- **Load language file…** takes a `.json` file someone sent you, puts it in
+  the right place and switches to it.
+- **Help translate…** opens a Translate window: pick your language, then
+  type a translation under each English line and press Enter. It saves as
+  you go, warns about a missing `{placeholder}`, and **Show file** gives you
+  the file to share. No files to copy or edit by hand.
+- A translation that misses lines, or breaks one, falls back to English for
+  those lines instead of failing.
+
+## 1.1.4
+
+**Blueprint mods in LogicMods aren't called "Wrong folder"**
+
+- Some blueprint mods in `LogicMods` read "its contents say it belongs in
+  ~mods, not LogicMods". They were in the right place. Many mods ship as
+  three files (`.pak`, `.ucas`, `.utoc`), and the app only looked inside the
+  `.pak`, which for these lists none of the mod's real files. It now reads
+  the `.utoc` too, where the mod's ModActor shows it's a blueprint mod.
+- A mod that UE4SS's BPModLoaderMod picked up from `LogicMods` is never
+  flagged: that's proof it's where it belongs.
+- When the app can't see what's inside a pak, it no longer guesses. It says
+  nothing rather than telling you to move a working mod.
+- Installing a three-file blueprint mod sends it to `LogicMods` by the same
+  check.
+
+**Three-file mods no longer clash with each other**
+
+- Mods that ship as `.pak`, `.ucas` and `.utoc` each carry a small index
+  file of their own. The app counted it as a game file they all change, so
+  every such mod "overrode" every other. It's ignored now. Real clashes are
+  still found.
+
+**"Didn't start" says why**
+
+- For LogicMods mods, the app now reads all of BPModLoaderMod's log lines.
+  A mod it loaded shows as working. One the game couldn't start shows as
+  an error with the reason. One it skipped says so, and if BPModLoaderMod
+  didn't run at all, that's what you're told, since then no LogicMods mod
+  can start.
+
+**Warnings you can read**
+
+- Every note under a mod is now a full sentence on its own line that says
+  what's wrong and what to do about it. Before, several were run together
+  on one line in shorthand, like "X overrides 1 of its files (likely)".
+- A clash between two mods now names the other mod, says which version the
+  game uses, and what that means: "Changes the same game file as X, and the
+  game probably uses X's version, so this mod may not fully work."
+- A mod in the wrong folder says what kind of mod it is and exactly where to
+  move it.
+- Old releases say "Released over 2 years ago, so it may not work with the
+  current version of Palworld" instead of "2y 5m old - may predate the
+  current build".
+- UE4SS errors are explained in plain words: a script error, a missing
+  settings file, or a DLL Windows wouldn't load, each with what to try.
+
 ## 1.1.3
 
 **The Game Pass game file is no longer listed as a mod**

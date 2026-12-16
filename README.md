@@ -332,6 +332,7 @@ Everything this tool generates lives in `%LOCALAPPDATA%\PalModManager`:
 | `state.json` | Which build each mod last loaded on, per install |
 | `error.log` | Details of anything that went wrong, if anything has |
 | `backups\` | Save-game backups, one folder per install |
+| `lang\` | Language files you add, and a copy of the translator template |
 | `media\` | Mod pictures and their thumbnails, one folder per mod |
 
 Nothing is written next to the program. The release is a one-file build, and
@@ -372,11 +373,66 @@ offered there because it could never apply before the next launch anyway.
 | `palui.py` | Shared palette, fonts and widgets (switch, buttons, themed scrollbar) |
 | `palicons.py` | Icons and the app mark, drawn in code; no image files |
 | `paltext.py` | Wording helpers (`plural`, `and_list`) |
+| `pallang.py` | Translations: `tr()`, `trn()`, language files and plural rules |
+| `paltranslate.py` | The Translate window: translate the app line by line, inside it |
 | `palget.py` | Downloading UE4SS and PalSchema from their GitHub releases |
 | `palmedia.py` | Mod descriptions and pictures: clipboard, files, archives, links |
 | `palinfo.py` | The mod info window and picture viewer |
 | `ingame/` | The in-game Lua panel |
 | `package.py` | Builds the release zip |
+| `lang/template.json` | Every string the app shows, generated; translators copy it |
+| `tools/make_template.py` | Regenerates the template, checks a translation, makes a pseudo-language |
+
+## Translations
+
+Every string the app shows goes through `tr()` from `pallang.py`, written in
+English. The English is the key, and a language file maps it to a translation:
+
+```python
+tr("Apply changes")
+tr("Selected {name}", name=path.name)
+trn("{n} change not applied.", "{n} changes not applied.", count)
+```
+
+- Write whole sentences. A sentence glued together from English pieces can't
+  be translated, because other languages order words differently. Where the
+  wording depends on a number, use `trn()` with both forms rather than picking
+  "is" or "are" in code.
+- Text that doubles as an id (a mod's state, a filter tab, a group) stays
+  English in the code. Mark it with `N_()` where it's defined and wrap it in
+  `tr()` where it's shown.
+- `plural(n, "mod")` and `and_list()` translate themselves.
+- The modlist text, the in-game panel's files, the error log and the command
+  line stay in English.
+
+After changing any text, run `python tools/make_template.py` to regenerate
+`lang/template.json`; a test fails while it's out of date. `--lang file.json`
+reports what a translation is missing or has broken, and `--pseudo out.json`
+writes a fake translation (accented, in «brackets», a third longer) for spotting
+text that isn't translated or doesn't fit:
+
+```bash
+python tools/make_template.py --pseudo %LOCALAPPDATA%\PalModManager\lang\xx.json
+set PMM_LANG=xx && python palmods_gui.py
+```
+
+`lang/` holds machine-drafted translations for zh, ja, ko, ru, es, pt-BR, de
+and fr, each with `"draft": true` until a native speaker has checked it (the
+language list shows "draft, corrections welcome" for those). When someone
+sends a checked file, replace the draft and drop the `draft` flag.
+`tests/test_lang.py` checks every shipped file keeps its placeholders and
+covers the whole template.
+
+Translations that ship with a release go in `lang/` as `<code>.json`; the build
+bundles them. Players can also put them in `%LOCALAPPDATA%\PalModManager\lang`
+or a `lang` folder beside the exe.
+
+Players reach all of it from the globe button at the top of the main window
+(`LanguageWindow` in `palmods_gui.py`): the list of languages, **Load language
+file…** (`pallang.import_file`, which copies a file into the lang folder) and
+**Help translate…** (`paltranslate.py`, a line-by-line editor that saves to
+the lang folder as you go). The window also opens once on the first start that has a
+translation to offer, unless `language` is already set in `settings.json`.
 
 ## Building from source
 

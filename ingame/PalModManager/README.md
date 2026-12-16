@@ -47,6 +47,45 @@ Mods with their own in-game settings screen, Pal Insight on `F6`, PalMiniMap on
 `F5`, are usually better configured there. This is for the ones that have no UI
 of their own.
 
+## Languages
+
+The app comes in English, 简体中文 (Chinese), 日本語 (Japanese), 한국어
+(Korean), Русский (Russian), Español (Spanish), Português (Brasil),
+Deutsch (German) and Français (French). The translations other than English
+are drafts no native speaker has checked yet, and the language list marks
+them that way. If a line reads wrong in your language, fix it with
+**Help translate…** (below) and send the file in: corrections are welcome.
+
+Click the **globe button** at the top of the app (it shows the language in
+use, like "English"). Click a language in the list and the app restarts in it.
+The first time the app starts with a translation available, it shows this list
+by itself, and if Windows is already set to a language that has a translation,
+the app starts in that one.
+
+**Got a language file from someone?** Click the globe, then **Load language
+file…**, and pick the `.json` file. The app puts it in the right place and
+switches to it. Loading a newer copy of the language you're using updates it.
+
+If you picked a language you can't read, the globe button is still at the top,
+and the ⋯ menu keeps the English word "(Language)" beside the translated one.
+
+### Translating the app
+
+1. Click the globe, then **Help translate…**.
+2. Pick your language from the list and click **Start translating**.
+3. Each line of the app appears in English with a box under it. Type your
+   translation and press **Enter** to save it and go to the next line. Keep
+   anything in `{curly braces}` exactly as it is: the app puts a name or a
+   number there, and it warns you if one goes missing.
+4. Click **Use it now** to see the app in your language.
+
+Your work saves as you go, so you can stop and continue later. Lines you skip
+stay in English. **Only untranslated** hides the lines you've done.
+
+To share your translation, click **Show file (to share)** and send that file
+to the mod's author or post it on the mod page. It can then ship with the
+next release, so everyone gets that language without loading anything.
+
 ## The in-game panel
 
 | Key | Action |
@@ -122,6 +161,9 @@ Delete that folder to uninstall.
   invisible from inside the game. Run the app once and the panel stays current.
 - The panel attaches to Palworld's UI layout widget. If a patch renames it, `F8`
   logs `no UI layout widget found` rather than crashing.
+- The in-game panel and the files the app writes for it stay in English. So do
+  the shareable modlist text and the app's error log, so they read the same for
+  everyone.
 
 ## Troubleshooting
 
@@ -132,3 +174,12 @@ Game Pass) for lines starting
 
 Mods stopped working after using the CurseForge app? Open the desktop app and
 press **Repair UE4SS**.
+
+## Privacy
+
+The app collects nothing and sends nothing about you. It only goes online
+when you open the UE4SS or PalSchema install window, to ask GitHub for the
+latest release and download it from there. Everything else, your settings
+and any translation you make, stays in `%LOCALAPPDATA%\PalModManager` on
+your PC. The name you type in the Translate window goes only into the file
+you choose to share.

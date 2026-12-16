@@ -551,12 +551,13 @@ check("states only claim what the log shows", states == {
     "Rates": "working", "Unlisted": "didn't start", "NeedsLib": "needs another mod"},
     states)
 check("the winning pak says so; the losing one is a problem",
-      "overrides 1 file also in MyLamball_P" in rows["workshop:ShinyPals"]["note"]
+      "Changes the same game file as MyLamball_P. The game uses this mod's"
+      in rows["workshop:ShinyPals"]["note"]
       and rows["pak:MyLamball_P"]["health"] == "problem"
-      and "overrides 1 of its files" in rows["pak:MyLamball_P"]["note"],
+      and "so this mod may not fully work" in rows["pak:MyLamball_P"]["note"],
       rows["pak:MyLamball_P"]["note"])
 check("two items sharing a package name: one row, saying so",
-      "Twin two has the same package name" in rows["workshop:TwinMod"]["note"],
+      "Twin two has the same internal name as this mod" in rows["workshop:TwinMod"]["note"],
       rows["workshop:TwinMod"]["note"])
 check("a Workshop picture becomes its cover",
       str(rows["workshop:BetterBases"]["cover"]).endswith("thumbnail.png"))
