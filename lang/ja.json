@@ -743,7 +743,7 @@
     "Type the translation for each line. Your work is saved as you go, and lines you skip stay in English.": "各行の訳を入力してください。作業は自動で保存され、飛ばした行は英語のままです。",
     "Which language are you translating into?": "どの言語に翻訳しますか？",
     "continue": "続きから",
-    "Not in the list? Name:": "リストにない場合　名前：",
+    "Not in the list? Name:": "リストにない場合の名前：",
     "Code:": "コード：",
     "(2 letters, like fi or el)": "（2文字、例：fi や el）",
     "Start translating": "翻訳を始める",

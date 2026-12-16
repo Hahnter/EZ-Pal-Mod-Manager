@@ -155,7 +155,7 @@ class Pill(tk.Canvas):
         self._fill, self._fg, self._txt, self._font = fill, fg, text, font
         self._pw, self._ph = w, h
         if command:
-            self.bind("<Button-1>", lambda _e: command())
+            self.bind("<Button-1>", lambda _e=None: command())
         self._paint()
 
     def _paint(self):
@@ -220,9 +220,9 @@ def button(parent, text, cmd, kind="ghost", font=None, pad=(12, 6), icon_name=No
     if img:
         hover_img = icon(icon_name, hfg, 16)
         b._hover_icon = hover_img
-    b.bind("<Enter>", lambda _e: b.config(bg=hbg, fg=hfg,
+    b.bind("<Enter>", lambda _e=None: b.config(bg=hbg, fg=hfg,
                                           image=getattr(b, "_hover_icon", "") or ""))
-    b.bind("<Leave>", lambda _e: b.config(bg=bg, fg=fg, image=b._icon or ""))
+    b.bind("<Leave>", lambda _e=None: b.config(bg=bg, fg=fg, image=b._icon or ""))
     return b
 
 
@@ -242,12 +242,12 @@ class ThinScrollbar(tk.Canvas):
         self.command, self.orient = command, orient
         self.first, self.last = 0.0, 1.0
         self._drag = None
-        self.bind("<Configure>", lambda _e: self._paint())
+        self.bind("<Configure>", lambda _e=None: self._paint())
         self.bind("<Button-1>", self._press)
         self.bind("<B1-Motion>", self._move)
-        self.bind("<ButtonRelease-1>", lambda _e: setattr(self, "_drag", None))
-        self.bind("<Enter>", lambda _e: self._paint(hover=True))
-        self.bind("<Leave>", lambda _e: self._paint())
+        self.bind("<ButtonRelease-1>", lambda _e=None: setattr(self, "_drag", None))
+        self.bind("<Enter>", lambda _e=None: self._paint(hover=True))
+        self.bind("<Leave>", lambda _e=None: self._paint())
 
     def set(self, first, last):
         self.first, self.last = float(first), float(last)
@@ -295,22 +295,25 @@ def scroller(parent, bg=SURFACE):
     cv = tk.Canvas(wrap, bg=bg, highlightthickness=0, bd=0)
     inner = tk.Frame(cv, bg=bg)
     win = cv.create_window((0, 0), window=inner, anchor="nw")
-    inner.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
-    cv.bind("<Configure>", lambda e: cv.itemconfig(win, width=e.width))
+    inner.bind("<Configure>", lambda _e=None: cv.configure(scrollregion=cv.bbox("all")))
+    cv.bind("<Configure>", lambda e=None: cv.itemconfig(
+        win, width=e.width if e is not None else cv.winfo_width()))
     bar = ThinScrollbar(wrap, cv.yview, bg=bg)
     bar.pack(side="right", fill="y")
     cv.pack(side="left", fill="both", expand=True)
     cv.configure(yscrollcommand=bar.set)
 
-    def wheel(e):
+    def wheel(e=None):
+        if e is None:
+            return
         # Only scroll when there is something to scroll.
         if cv.yview() != (0.0, 1.0):
             cv.yview_scroll(int(-e.delta / 120), "units")
 
     # Rows cover the canvas, so a binding on the canvas alone never fires.
     # Take the wheel for the whole app while the pointer is over this list.
-    wrap.bind("<Enter>", lambda _e: wrap.bind_all("<MouseWheel>", wheel))
-    wrap.bind("<Leave>", lambda _e: wrap.unbind_all("<MouseWheel>"))
+    wrap.bind("<Enter>", lambda _e=None: wrap.bind_all("<MouseWheel>", wheel))
+    wrap.bind("<Leave>", lambda _e=None: wrap.unbind_all("<MouseWheel>"))
     inner._canvas = cv
     return wrap, inner
 
@@ -374,7 +377,7 @@ def wrap_to_width(label, margin=12):
     rather than wrapping.
     """
     label.bind("<Configure>",
-               lambda e: e.widget.config(wraplength=max(160, e.width - margin)))
+               lambda e=None: e is not None and e.widget.config(wraplength=max(160, e.width - margin)))
     return label
 
 
