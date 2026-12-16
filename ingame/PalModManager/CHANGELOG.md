@@ -4,6 +4,10 @@
 
 **Language files**
 
+- The app now comes in Chinese (Simplified), Japanese, Korean, Russian,
+  Spanish, Portuguese (Brazil), German and French as well as English. These
+  are drafts not yet checked by native speakers, marked as drafts in the
+  language list. Corrections are welcome.
 - The app can now be translated. All its text comes from a language file.
   English stays built in.
 - A globe button at the top shows the language in use. Click it to pick

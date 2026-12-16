@@ -10,6 +10,12 @@ from helpers import (ROOT, Checker, fake_pak, hidden_tk, lua_mod, make_game, san
                      silence_dialogs, use_game, write_log)
 
 SB = sandbox("lang")
+# Only the template from lang/: the shipped translations get their own
+# check below, and must not mix with the files these tests write.
+_shipped = SB / "shipped-lang"
+_shipped.mkdir()
+(_shipped / "template.json").write_bytes((ROOT / "lang" / "template.json").read_bytes())
+os.environ["PMM_BUNDLED_LANG"] = str(_shipped)
 import pallang                              # noqa: E402
 
 check = Checker()
@@ -27,6 +33,29 @@ def use(code):
     os.environ["PMM_LANG"] = code
     pallang.reset()
 
+
+check.section("shipped translations")
+shipped = sorted(p for p in (ROOT / "lang").glob("*.json") if p.name != "template.json")
+check("lang/ has translations", len(shipped) >= 1, [p.name for p in shipped])
+for path in shipped:
+    data = json.loads(path.read_text("utf-8"))
+    strings = data["strings"]
+    english = json.loads((ROOT / "lang" / "template.json").read_text("utf-8"))["strings"]
+    broken = []
+    for key, value in strings.items():
+        eng = english.get(key)
+        if eng is None:
+            broken.append(("unused", key))
+            continue
+        for form, text in (value.items() if isinstance(value, dict) else [("", value)]):
+            base = eng if isinstance(eng, str) else eng.get("one" if form == "one" else "other")
+            why = pallang.check_line(base, text)
+            if why:
+                broken.append((form, key, why))
+    check(f"{path.name}: names its language", bool(data.get("language")))
+    check(f"{path.name}: every line keeps its {{placeholders}}", not broken, broken[:5])
+    check(f"{path.name}: covers the whole template", set(strings) >= set(english),
+          sorted(set(english) - set(strings))[:5])
 
 check.section("template")
 res = subprocess.run([sys.executable, str(ROOT / "tools" / "make_template.py"), "--check"],

@@ -49,6 +49,13 @@ of their own.
 
 ## Languages
 
+The app comes in English, 简体中文 (Chinese), 日本語 (Japanese), 한국어
+(Korean), Русский (Russian), Español (Spanish), Português (Brasil),
+Deutsch (German) and Français (French). The translations other than English
+are drafts no native speaker has checked yet, and the language list marks
+them that way. If a line reads wrong in your language, fix it with
+**Help translate…** (below) and send the file in: corrections are welcome.
+
 Click the **globe button** at the top of the app (it shows the language in
 use, like "English"). Click a language in the list and the app restarts in it.
 The first time the app starts with a translation available, it shows this list

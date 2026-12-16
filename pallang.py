@@ -85,18 +85,19 @@ def user_dir():
 
 
 def _bundled():
+    # PMM_BUNDLED_LANG stands in for the shipped folder (tests), so the
+    # translations in lang/ don't mix with the ones a test writes.
+    if os.environ.get("PMM_BUNDLED_LANG"):
+        return Path(os.environ["PMM_BUNDLED_LANG"])
     if hasattr(sys, "_MEIPASS"):
         return Path(sys._MEIPASS) / "lang"
     return Path(__file__).resolve().parent / "lang"
 
 
 def _folders():
-    out = []
+    out = [_bundled()]
     if hasattr(sys, "_MEIPASS"):
-        out.append(Path(sys._MEIPASS) / "lang")
         out.append(Path(sys.executable).resolve().parent / "lang")
-    else:
-        out.append(Path(__file__).resolve().parent / "lang")
     out.append(user_dir())
     seen, unique = set(), []
     for f in out:
@@ -139,6 +140,26 @@ def available():
                 continue
             langs[code] = name
     return langs
+
+
+def drafts():
+    """Codes whose file is a machine draft no native speaker has checked yet
+    ("draft": true). The language list says so, so nobody mistakes it for a
+    finished translation."""
+    out = {}
+    for folder in _folders():
+        try:
+            files = sorted(folder.glob("*.json"))
+        except OSError:
+            continue
+        for f in files:
+            if f.name == TEMPLATE_NAME:
+                continue
+            try:
+                out[f.stem] = bool(json.loads(f.read_text("utf-8-sig")).get("draft"))
+            except (OSError, ValueError, AttributeError):
+                continue
+    return {code for code, draft in out.items() if draft}
 
 
 def problems():

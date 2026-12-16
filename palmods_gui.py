@@ -224,6 +224,7 @@ class LanguageWindow(tk.Toplevel):
             w.destroy()
         current = pallang.chosen()
         names = pallang.available()
+        drafts = pallang.drafts()
         for code in sorted(names, key=lambda c: (c != pallang.ENGLISH, names[c].lower())):
             on = code == current
             row = tk.Frame(self.body, bg=RAISED if on else SURFACE, highlightthickness=1,
@@ -235,8 +236,14 @@ class LanguageWindow(tk.Toplevel):
                               font=self.app.f_name, anchor="w", cursor="hand2"),
                      tk.Label(inner, text=code, bg=row["bg"], fg=FAINT,
                               font=self.app.f_small, cursor="hand2")]
+            if code in drafts:
+                parts.append(tk.Label(inner, text=tr("draft, corrections welcome"),
+                                      bg=row["bg"], fg=WARN, font=self.app.f_small,
+                                      cursor="hand2"))
             parts[0].pack(side="left")
             parts[1].pack(side="left", padx=8)
+            if len(parts) > 2:
+                parts[2].pack(side="left")
             if on:
                 mark = icon("check", GOOD, 16)
                 tick = tk.Label(inner, image=mark, bg=row["bg"])

@@ -416,6 +416,13 @@ python tools/make_template.py --pseudo %LOCALAPPDATA%\PalModManager\lang\xx.json
 set PMM_LANG=xx && python palmods_gui.py
 ```
 
+`lang/` holds machine-drafted translations for zh, ja, ko, ru, es, pt-BR, de
+and fr, each with `"draft": true` until a native speaker has checked it (the
+language list shows "draft, corrections welcome" for those). When someone
+sends a checked file, replace the draft and drop the `draft` flag.
+`tests/test_lang.py` checks every shipped file keeps its placeholders and
+covers the whole template.
+
 Translations that ship with a release go in `lang/` as `<code>.json`; the build
 bundles them. Players can also put them in `%LOCALAPPDATA%\PalModManager\lang`
 or a `lang` folder beside the exe.
